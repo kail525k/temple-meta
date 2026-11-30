@@ -13,7 +13,7 @@ import { connectTogether, myIdentity, saveNick, offerError } from './together.js
 import { REGIONS } from './temples.js?v=25';
 import { yardTex, pathTex } from './tex.js?v=5';
 import { loadMonk, myMonk, redeem, forgetMonk, pingMonk, monkRoster, monkBadge, checkBadge, monkLabel, plainNick, monkError } from './monk.js?v=1';
-import { createStore, createSound, initTodo, initRituals, initSoundPanel } from './features.js?v=9';
+import { createStore, createSound, createChant, initTodo, initRituals, initSoundPanel } from './features.js?v=10';
 import { initStats, addBow, initRanks, flushStats, statsDebug } from './ranks.js?v=1';
 import { initMobileClean } from './mobile.js?v=2';
 
@@ -45,11 +45,12 @@ const toastEl = document.getElementById('toast');
 let toastT;
 function toast(msg, ms = 2400) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); }
 /* 기록(이 기기) · 소리 · 오늘 할 일 */
-const store = createStore(), sound = createSound(store);
+const store = createStore(), sound = createSound(store), chant = createChant(store);
 addEventListener('pointerdown', () => sound.unlock(), { once: true }); addEventListener('keydown', () => sound.unlock(), { once: true });
+{ const kick = () => { if (chant.on && !chant.playing) chant.start(); }; addEventListener('pointerdown', kick); addEventListener('keydown', kick); } // 독경: 켜 두었는데 막혀 있으면 첫 터치에 시작
 const done = initTodo(store, toast, sound);
 initBoards(() => done('board')); // 안내판 읽기 창
-initSoundPanel(sound);
+initSoundPanel(sound, chant);
 
 /* ───────── 좌표 (원점 = 법당 좌표) ───────── */
 const R = 6378137;
@@ -1348,6 +1349,7 @@ function step() {
   // 카메라: 법당 안에서는 가깝게, 벽·천장 밖으로 나가지 않게
   let effD = dist, effP = pitch, inside = false, lxA = 0, lzA = 0;
   if (hall) { [lxA, lzA] = W2L(avatar.position.x, avatar.position.z); inside = hall.isInside(lxA, lzA); if (inside) { effD = Math.min(dist, 5.5); effP = Math.min(pitch, .55); } }
+  chant.update(dt, inside, lxA, lzA); // 독경: 법당 안은 또렷하게, 마당은 은은하게
   const hd = Math.cos(effP) * effD;
   camGoal.set(avatar.position.x + bellFocus.x + Math.sin(yaw) * hd, avatar.position.y + 1.2 + bellFocus.y + Math.sin(effP) * effD, avatar.position.z + bellFocus.z + Math.cos(yaw) * hd);
   if (hall && (inside || hall.underRoof(lxA, lzA))) {
@@ -2357,6 +2359,7 @@ async function startTogether() {
   placeAtStart();
   camera.position.set(temples[0].ux * 6, 2.2, temples[0].uz * 6);
   await Promise.race([glbReady, new Promise(r => setTimeout(r, 9000))]); // 모델이 늦으면 9초 뒤 코드 아바타로 먼저 시작
+  await enterGate(); // 입장: 독경과 함께 / 조용히 (브라우저는 누르기 전엔 소리를 막음)
   document.getElementById('loading').classList.add('hide');
   if (document.body.classList.contains('touch')) { let seen = true; try { seen = !!localStorage.getItem('suwol.tapHint'); localStorage.setItem('suwol.tapHint', '1'); } catch (e) { } if (!seen) setTimeout(() => toast('👆 가고 싶은 곳을 톡 누르면 금빛 동그라미가 생기고 그리로 걸어가요', 4200), 7000); }
   canvas.focus();
@@ -2368,6 +2371,22 @@ async function startTogether() {
   { let tq = QS.get('t'); if (!tq && OFFLINE) { try { tq = sessionStorage.getItem('jeollo.t'); sessionStorage.removeItem('jeollo.t'); } catch (e) { } } const T = tq && temples.find(t => t.name === tq); if (T) { goTemple(T); intro = -1; } } // 다른 지역 창에서 '○○사 가기'로 왔으면 그 절 앞으로
   if (!QS.get('r') && !REGIONS.some(r => r.id === HASH_R) && !QS.has('dbg')) setTimeout(openRegions, 4200); // 처음 오면 지역 고르기를 보여 줌
 })();
+
+// 입장 문: 처음 오신 분은 '독경과 함께 / 조용히' 를 고르고, 한 번 고른 뒤로는 기억함
+// · 독경을 켜 둔 분은 바로 틀어 보고, 브라우저가 막으면 그때만 입장 버튼을 보여 줌
+async function enterGate() {
+  if (navigator.webdriver || QS.has('dbg')) return; // 점검·촬영용 자동 브라우저는 그대로 통과
+  const V = chant.V;
+  if (V.chantOn === false) return; // 조용히를 고른 분
+  if (V.chantOn === true && await chant.start()) return; // 자동재생이 허용된 경우
+  const box = document.getElementById('enterBox'), lb = document.getElementById('loadBar');
+  if (!box) return;
+  if (lb) lb.style.display = 'none'; box.hidden = false;
+  await new Promise(res => {
+    document.getElementById('enterChant').onclick = () => { sound.unlock(); chant.setOn(true); res(); };
+    document.getElementById('enterQuiet').onclick = () => { sound.unlock(); chant.setOn(false); res(); };
+  });
+}
 
 // 점검용 (주소에 ?dbg 가 있을 때만): 카메라·자세를 고정해 확인
 if (/[?&]dbg/.test(location.search) || location.hash === '#dbg') window.__t = {

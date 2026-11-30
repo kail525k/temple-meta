@@ -169,17 +169,64 @@ export function initRituals({ sound, store, toast, done, onUse }) {
   return { openMoktak, openBeads, close, get open() { return !!mode; } };
 }
 
+/* ───────── 독경 (반야심경) ─────────
+   ElevenLabs AI 음성으로 만든 반야심경 독경 + 목탁 (assets/audio/banya.mp3)
+   · 브라우저는 누르기 전에 소리를 막아서, 입장 버튼(또는 첫 터치)에 맞춰 시작
+   · 법당 안에서는 또렷하게, 마당에서는 은은하게 · 안내판을 읽어 줄 때는 작게
+   · <audio>로 틀어서 안드로이드에서는 화면을 꺼도 계속 들림 */
+export function createChant(store) {
+  const V = store.d.vol; if (V.chant == null) V.chant = .6;
+  let au = null, ctx = null, gain = null, cur = 0, want = 0;
+  const canVol = (() => { try { const a = new Audio(); a.volume = .5; return a.volume === .5; } catch (e) { return true; } })(); // 아이폰은 audio 볼륨을 못 바꿔서 웹오디오로
+  const make = () => {
+    if (au) return au;
+    au = new Audio('./assets/audio/banya.mp3?v=1'); au.loop = true; au.preload = 'auto'; au.setAttribute('playsinline', ''); au.volume = canVol ? 0 : 1;
+    if (!canVol) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); gain = ctx.createGain(); gain.gain.value = 0; ctx.createMediaElementSource(au).connect(gain).connect(ctx.destination); } catch (e) { ctx = null; } }
+    if ('mediaSession' in navigator) {
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title: '반야심경 독경', artist: '수월(水月)', album: '온라인 사찰 순례', artwork: [{ src: './assets/audio/banya-art.jpg', sizes: '512x512', type: 'image/jpeg' }] }); } catch (e) { }
+      try { navigator.mediaSession.setActionHandler('play', () => api.setOn(true)); navigator.mediaSession.setActionHandler('pause', () => api.setOn(false)); } catch (e) { }
+    }
+    return au;
+  };
+  const apply = (v) => { if (!au) return; if (gain) gain.gain.value = v; else au.volume = Math.max(0, Math.min(1, v)); };
+  const api = {
+    V, get on() { return !!V.chantOn; }, get playing() { return !!(au && !au.paused); },
+    // 반드시 누르는 순간(입장 버튼·첫 터치)에 부르기 · 막히면 false
+    async start() {
+      make(); let p; try { p = au.play(); } catch (e) { return false; } // 누른 그 순간에 바로 play (기다렸다 부르면 막힘)
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { });
+      try { await p; return true; } catch (e) { return false; }
+    },
+    setOn(on) { V.chantOn = !!on; store.save(); if (on) { api.start(); } else if (au) { au.pause(); cur = 0; apply(0); } api.onchange && api.onchange(); },
+    setVol(v) { V.chant = v; store.save(); },
+    // 매 화면마다: 법당 안 1, 마당은 멀수록 작게(최소 .3), 안내판 읽기 중엔 작게
+    update(dt, inside, lx, lz) {
+      if (!au || au.paused) return;
+      let f = inside ? 1 : Math.max(.4, Math.min(.85, 1 - (Math.hypot(lx, lz) - 8) / 30));
+      if (typeof speechSynthesis !== 'undefined' && speechSynthesis.speaking) f *= .2;
+      want = V.chant * f; cur += (want - cur) * Math.min(1, dt * (cur < .02 ? 1 : 1.6)); apply(cur); // 처음엔 천천히 커짐
+    },
+  };
+  return api;
+}
+
 /* ───────── 소리 설정 ───────── */
-export function initSoundPanel(sound) {
+export function initSoundPanel(sound, chant) {
   const btn = document.getElementById('btnSound'), panel = document.getElementById('soundPanel'), V = sound.V;
-  const label = () => { btn.textContent = V.ambOn ? '🔊' : '🔈'; };
+  const label = () => { btn.textContent = V.ambOn || V.chantOn ? '🔊' : '🔈'; };
   panel.innerHTML = `<b>소리</b>
+    <label><span>📿 반야심경 독경</span><input type="checkbox" id="sChantOn" ${V.chantOn ? 'checked' : ''}></label>
+    <label><span>독경 크기</span><input type="range" id="sChant" min="0" max="1" step=".05" value="${V.chant ?? .6}"></label>
     <label><span>바람·새소리</span><input type="checkbox" id="sAmbOn" ${V.ambOn ? 'checked' : ''}></label>
     <label><span>환경음 크기</span><input type="range" id="sAmb" min="0" max="1" step=".05" value="${V.amb}"></label>
     <label><span>목탁·염주·종 소리</span><input type="range" id="sSfx" min="0" max="1" step=".05" value="${V.sfx}"></label>
-    <small>소리는 모두 이 기기에서 직접 만들어 내요 · 염불 음원은 준비 중</small>`;
+    <small>독경은 ElevenLabs AI 음성으로 만들었어요 · 법당에 들어가면 또렷하게 들려요<br>목탁·종·바람 소리는 이 기기에서 직접 만들어 내요</small>`;
   btn.onclick = () => { sound.unlock(); panel.classList.toggle('show'); };
   document.getElementById('sAmbOn').onchange = e => { sound.setAmb(e.target.checked); label(); };
+  const cOn = document.getElementById('sChantOn');
+  cOn.onchange = e => chant.setOn(e.target.checked);
+  document.getElementById('sChant').oninput = e => chant.setVol(+e.target.value);
+  chant.onchange = () => { cOn.checked = chant.on; label(); };
   document.getElementById('sAmb').oninput = e => sound.setVol('amb', +e.target.value);
   document.getElementById('sSfx').oninput = e => sound.setVol('sfx', +e.target.value);
   label();
