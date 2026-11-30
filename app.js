@@ -13,7 +13,7 @@ import { connectTogether, myIdentity, saveNick, offerError } from './together.js
 import { REGIONS } from './temples.js?v=25';
 import { yardTex, pathTex } from './tex.js?v=5';
 import { loadMonk, myMonk, redeem, forgetMonk, pingMonk, monkRoster, monkBadge, checkBadge, monkLabel, plainNick, monkError } from './monk.js?v=1';
-import { createStore, createSound, createChant, initTodo, initRituals, initSoundPanel } from './features.js?v=10';
+import { createStore, createSound, createChant, initTodo, initRituals, initSoundPanel } from './features.js?v=11';
 import { initStats, addBow, initRanks, flushStats, statsDebug } from './ranks.js?v=1';
 import { initMobileClean } from './mobile.js?v=2';
 
@@ -47,7 +47,7 @@ function toast(msg, ms = 2400) { toastEl.textContent = msg; toastEl.classList.ad
 /* 기록(이 기기) · 소리 · 오늘 할 일 */
 const store = createStore(), sound = createSound(store), chant = createChant(store);
 addEventListener('pointerdown', () => sound.unlock(), { once: true }); addEventListener('keydown', () => sound.unlock(), { once: true });
-{ const kick = () => { if (chant.on && !chant.playing) chant.start(); }; addEventListener('pointerdown', kick); addEventListener('keydown', kick); } // 독경: 켜 두었는데 막혀 있으면 첫 터치에 시작
+{ const kick = () => { if (chant.on && !chant.playing) chant.start(); }; addEventListener('pointerdown', kick); addEventListener('keydown', kick); } // 염불: 켜 두었는데 막혀 있으면 첫 터치에 시작
 const done = initTodo(store, toast, sound);
 initBoards(() => done('board')); // 안내판 읽기 창
 initSoundPanel(sound, chant);
@@ -1349,7 +1349,7 @@ function step() {
   // 카메라: 법당 안에서는 가깝게, 벽·천장 밖으로 나가지 않게
   let effD = dist, effP = pitch, inside = false, lxA = 0, lzA = 0;
   if (hall) { [lxA, lzA] = W2L(avatar.position.x, avatar.position.z); inside = hall.isInside(lxA, lzA); if (inside) { effD = Math.min(dist, 5.5); effP = Math.min(pitch, .55); } }
-  chant.update(dt, inside, lxA, lzA); // 독경: 법당 안은 또렷하게, 마당은 은은하게
+  chant.update(dt, inside, lxA, lzA); // 염불: 법당 안은 또렷하게, 마당은 새·샘물 너머로 멀리
   const hd = Math.cos(effP) * effD;
   camGoal.set(avatar.position.x + bellFocus.x + Math.sin(yaw) * hd, avatar.position.y + 1.2 + bellFocus.y + Math.sin(effP) * effD, avatar.position.z + bellFocus.z + Math.cos(yaw) * hd);
   if (hall && (inside || hall.underRoof(lxA, lzA))) {
@@ -2359,7 +2359,7 @@ async function startTogether() {
   placeAtStart();
   camera.position.set(temples[0].ux * 6, 2.2, temples[0].uz * 6);
   await Promise.race([glbReady, new Promise(r => setTimeout(r, 9000))]); // 모델이 늦으면 9초 뒤 코드 아바타로 먼저 시작
-  await enterGate(); // 입장: 독경과 함께 / 조용히 (브라우저는 누르기 전엔 소리를 막음)
+  await enterGate(); // 입장: 염불과 함께 / 조용히 (브라우저는 누르기 전엔 소리를 막음)
   document.getElementById('loading').classList.add('hide');
   if (document.body.classList.contains('touch')) { let seen = true; try { seen = !!localStorage.getItem('suwol.tapHint'); localStorage.setItem('suwol.tapHint', '1'); } catch (e) { } if (!seen) setTimeout(() => toast('👆 가고 싶은 곳을 톡 누르면 금빛 동그라미가 생기고 그리로 걸어가요', 4200), 7000); }
   canvas.focus();
@@ -2372,8 +2372,8 @@ async function startTogether() {
   if (!QS.get('r') && !REGIONS.some(r => r.id === HASH_R) && !QS.has('dbg')) setTimeout(openRegions, 4200); // 처음 오면 지역 고르기를 보여 줌
 })();
 
-// 입장 문: 처음 오신 분은 '독경과 함께 / 조용히' 를 고르고, 한 번 고른 뒤로는 기억함
-// · 독경을 켜 둔 분은 바로 틀어 보고, 브라우저가 막으면 그때만 입장 버튼을 보여 줌
+// 입장 문: 처음 오신 분은 '염불과 함께 / 조용히' 를 고르고, 한 번 고른 뒤로는 기억함
+// · 염불을 켜 둔 분은 바로 틀어 보고, 브라우저가 막으면 그때만 입장 버튼을 보여 줌
 async function enterGate() {
   if (navigator.webdriver || QS.has('dbg')) return; // 점검·촬영용 자동 브라우저는 그대로 통과
   const V = chant.V;

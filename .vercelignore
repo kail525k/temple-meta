@@ -5,3 +5,5 @@ Meshy_AI_*.glb
 # 서버 함수·DB 소스는 Supabase에 따로 올림 (사이트 주소로 열리지 않게)
 supabase/
 README.md
+# 공유마당 녹음 원본(가공 전)은 저장소 기록에만 남기고 배포에서 뺌
+tools/

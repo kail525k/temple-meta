@@ -169,42 +169,66 @@ export function initRituals({ sound, store, toast, done, onUse }) {
   return { openMoktak, openBeads, close, get open() { return !!mode; } };
 }
 
-/* ───────── 독경 (반야심경) ─────────
-   ElevenLabs AI 음성으로 만든 반야심경 독경 + 목탁 (assets/audio/banya.mp3)
+/* ───────── 스님 염불 · 절 마당 소리 (실제 녹음) ─────────
+   공유마당(한국저작권위원회)에서 무료로 쓸 수 있는 실제 녹음 — 출처·라이선스는 assets/audio/LICENSES.txt
+   · 법당: 「염불소리1」 김용배 (CC BY 4.0)
+   · 마당: 선운사 「새, 샘물, 염불, 목탁」 + 실상사 법당 앞 「염불과 목탁, 새와 매미」 (JICA, 공공누리 1유형)
+   · 저녁 예불: 선운사 「저녁예불, 새소리, 범종, 목어, 운판, 목탁」 (JICA, 공공누리 1유형) — 누르면 한 번
    · 브라우저는 누르기 전에 소리를 막아서, 입장 버튼(또는 첫 터치)에 맞춰 시작
-   · 법당 안에서는 또렷하게, 마당에서는 은은하게 · 안내판을 읽어 줄 때는 작게
+   · 법당 안은 염불이 또렷하게, 마당은 새·샘물 소리 너머로 염불이 멀리 · 안내판을 읽어 줄 때·예불 중엔 작게
    · <audio>로 틀어서 안드로이드에서는 화면을 꺼도 계속 들림 */
+export const SOUND_CREDITS = [
+  { t: '「염불소리1」', who: '김용배', src: '한국저작권위원회', lic: 'CC BY 4.0', url: 'https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13254274&menuNo=200020', use: '법당 염불' },
+  { t: '「산_선운산 선운사_새, 샘물, 염불, 목탁」', who: 'JICA', src: '(재)전주정보문화산업진흥원', lic: '공공누리 제1유형', url: 'https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13372493&menuNo=200020', use: '마당 소리' },
+  { t: '「산_내변산 실상사_염불과 목탁, 새와 매미」', who: 'JICA', src: '(재)전주정보문화산업진흥원', lic: '공공누리 제1유형', url: 'https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13372600&menuNo=200020', use: '마당 소리' },
+  { t: '「산_선운산 선운사_저녁예불, 새소리, 범종, 목어, 운판, 목탁」', who: 'JICA', src: '(재)전주정보문화산업진흥원', lic: '공공누리 제1유형', url: 'https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13372495&menuNo=200020', use: '저녁 예불' },
+];
 export function createChant(store) {
   const V = store.d.vol; if (V.chant == null) V.chant = .6;
-  let au = null, ctx = null, gain = null, cur = 0, want = 0;
+  const A = './assets/audio/', VER = '?v=2';
   const canVol = (() => { try { const a = new Audio(); a.volume = .5; return a.volume === .5; } catch (e) { return true; } })(); // 아이폰은 audio 볼륨을 못 바꿔서 웹오디오로
-  const make = () => {
-    if (au) return au;
-    au = new Audio('./assets/audio/banya.mp3?v=1'); au.loop = true; au.preload = 'auto'; au.setAttribute('playsinline', ''); au.volume = canVol ? 0 : 1;
-    if (!canVol) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); gain = ctx.createGain(); gain.gain.value = 0; ctx.createMediaElementSource(au).connect(gain).connect(ctx.destination); } catch (e) { ctx = null; } }
-    if ('mediaSession' in navigator) {
-      try { navigator.mediaSession.metadata = new MediaMetadata({ title: '반야심경 독경', artist: '수월(水月)', album: '온라인 사찰 순례', artwork: [{ src: './assets/audio/banya-art.jpg', sizes: '512x512', type: 'image/jpeg' }] }); } catch (e) { }
-      try { navigator.mediaSession.setActionHandler('play', () => api.setOn(true)); navigator.mediaSession.setActionHandler('pause', () => api.setOn(false)); } catch (e) { }
-    }
-    return au;
+  let ctx = null;
+  const track = (file, loop) => { // 소리 하나: <audio> + (아이폰이면) 웹오디오 볼륨
+    const t = { au: new Audio(A + file + VER), g: null, cur: 0 };
+    t.au.loop = loop; t.au.preload = 'auto'; t.au.setAttribute('playsinline', ''); t.au.volume = canVol ? 0 : 1;
+    if (!canVol) { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); t.g = ctx.createGain(); t.g.gain.value = 0; ctx.createMediaElementSource(t.au).connect(t.g).connect(ctx.destination); } catch (e) { t.g = null; } }
+    return t;
   };
-  const apply = (v) => { if (!au) return; if (gain) gain.gain.value = v; else au.volume = Math.max(0, Math.min(1, v)); };
+  const set = (t, v) => { t.cur = v; if (t.g) t.g.gain.value = v; else t.au.volume = Math.max(0, Math.min(1, v)); };
+  let hall = null, yard = null, yebul = null;
+  const media = () => {
+    if (!('mediaSession' in navigator)) return;
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: yebul && !yebul.au.paused ? '선운사 저녁 예불' : '스님 염불 · 절 마당 소리', artist: '수월(水月)', album: '온라인 사찰 순례', artwork: [{ src: './assets/audio/sound-art.jpg', sizes: '512x512', type: 'image/jpeg' }] }); } catch (e) { }
+    try { navigator.mediaSession.setActionHandler('play', () => api.setOn(true)); navigator.mediaSession.setActionHandler('pause', () => { api.setOn(false); api.stopYebul(); }); } catch (e) { }
+  };
+  const make = () => { if (!hall) { hall = track('yeombul-hall.mp3', true); yard = track('yard-seonun-silsang.mp3', true); } };
+  const resume = () => { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { }); };
   const api = {
-    V, get on() { return !!V.chantOn; }, get playing() { return !!(au && !au.paused); },
+    V, get on() { return !!V.chantOn; }, get playing() { return !!(hall && !hall.au.paused); }, get yebulPlaying() { return !!(yebul && !yebul.au.paused); },
     // 반드시 누르는 순간(입장 버튼·첫 터치)에 부르기 · 막히면 false
     async start() {
-      make(); let p; try { p = au.play(); } catch (e) { return false; } // 누른 그 순간에 바로 play (기다렸다 부르면 막힘)
-      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { });
-      try { await p; return true; } catch (e) { return false; }
+      make(); let p, q; try { p = hall.au.play(); q = yard.au.play(); } catch (e) { return false; } // 누른 그 순간에 바로 play (기다렸다 부르면 막힘)
+      resume(); media();
+      try { await Promise.all([p, q]); return true; } catch (e) { return false; }
     },
-    setOn(on) { V.chantOn = !!on; store.save(); if (on) { api.start(); } else if (au) { au.pause(); cur = 0; apply(0); } api.onchange && api.onchange(); },
+    setOn(on) { V.chantOn = !!on; store.save(); if (on) { api.start(); } else if (hall) { for (const t of [hall, yard]) { t.au.pause(); set(t, 0); } } api.onchange && api.onchange(); },
     setVol(v) { V.chant = v; store.save(); },
-    // 매 화면마다: 법당 안 1, 마당은 멀수록 작게(최소 .3), 안내판 읽기 중엔 작게
+    // 저녁 예불: 누르면 처음부터 한 번 (염불·마당 소리는 그동안 작게)
+    playYebul() {
+      if (!yebul) { yebul = track('yebul-seonun.mp3', false); yebul.au.addEventListener('ended', () => api.onyebul && api.onyebul(false)); yebul.au.addEventListener('pause', () => api.onyebul && api.onyebul(false)); }
+      yebul.au.currentTime = 0; set(yebul, Math.max(.35, Math.min(1, V.chant * 1.4))); resume();
+      const p = yebul.au.play(); media(); api.onyebul && api.onyebul(true); if (p) p.catch(() => api.onyebul && api.onyebul(false));
+    },
+    stopYebul() { if (yebul && !yebul.au.paused) yebul.au.pause(); },
+    // 매 화면마다: 법당 안은 염불 또렷하게·마당 소리 작게, 마당은 법당에서 멀수록 염불이 작아짐
     update(dt, inside, lx, lz) {
-      if (!au || au.paused) return;
-      let f = inside ? 1 : Math.max(.4, Math.min(.85, 1 - (Math.hypot(lx, lz) - 8) / 30));
-      if (typeof speechSynthesis !== 'undefined' && speechSynthesis.speaking) f *= .2;
-      want = V.chant * f; cur += (want - cur) * Math.min(1, dt * (cur < .02 ? 1 : 1.6)); apply(cur); // 처음엔 천천히 커짐
+      if (!hall || hall.au.paused) return;
+      const d = Math.hypot(lx, lz);
+      let fh = inside ? 1 : Math.max(.3, Math.min(.7, 1 - (d - 6) / 30)), fy = inside ? .28 : .8; // 마당 끝에서도 염불이 멀리 들리게
+      if (typeof speechSynthesis !== 'undefined' && speechSynthesis.speaking) { fh *= .2; fy *= .35; }
+      if (yebul && !yebul.au.paused) { fh *= .15; fy *= .3; }
+      const k = Math.min(1, dt * (hall.cur < .02 ? 1 : 1.6)); // 처음엔 천천히 커짐
+      set(hall, hall.cur + (V.chant * fh - hall.cur) * k); set(yard, yard.cur + (V.chant * fy - yard.cur) * k);
     },
   };
   return api;
@@ -214,19 +238,25 @@ export function createChant(store) {
 export function initSoundPanel(sound, chant) {
   const btn = document.getElementById('btnSound'), panel = document.getElementById('soundPanel'), V = sound.V;
   const label = () => { btn.textContent = V.ambOn || V.chantOn ? '🔊' : '🔈'; };
+  const credits = SOUND_CREDITS.map(c => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.t}</a> ${c.who}, ${c.src} · ${c.lic} <i>(${c.use})</i></li>`).join('');
   panel.innerHTML = `<b>소리</b>
-    <label><span>📿 반야심경 독경</span><input type="checkbox" id="sChantOn" ${V.chantOn ? 'checked' : ''}></label>
-    <label><span>독경 크기</span><input type="range" id="sChant" min="0" max="1" step=".05" value="${V.chant ?? .6}"></label>
-    <label><span>바람·새소리</span><input type="checkbox" id="sAmbOn" ${V.ambOn ? 'checked' : ''}></label>
+    <label><span>📿 스님 염불·절 마당 소리</span><input type="checkbox" id="sChantOn" ${V.chantOn ? 'checked' : ''}></label>
+    <label><span>염불 크기</span><input type="range" id="sChant" min="0" max="1" step=".05" value="${V.chant ?? .6}"></label>
+    <label><span>🔔 선운사 저녁 예불 <small>(1분 39초)</small></span><button type="button" id="sYebul" class="sYebul">듣기</button></label>
+    <label><span>바람·새소리 (기기에서 만든 소리)</span><input type="checkbox" id="sAmbOn" ${V.ambOn ? 'checked' : ''}></label>
     <label><span>환경음 크기</span><input type="range" id="sAmb" min="0" max="1" step=".05" value="${V.amb}"></label>
     <label><span>목탁·염주·종 소리</span><input type="range" id="sSfx" min="0" max="1" step=".05" value="${V.sfx}"></label>
-    <small>독경은 ElevenLabs AI 음성으로 만들었어요 · 법당에 들어가면 또렷하게 들려요<br>목탁·종·바람 소리는 이 기기에서 직접 만들어 내요</small>`;
+    <small>염불·마당·예불은 실제 절에서 녹음한 소리예요 · 법당에 들어가면 염불이 또렷하게 들려요</small>
+    <details class="sCredits"><summary>소리 출처 (공유마당)</summary><ul>${credits}</ul>
+      <p>바꾼 점: 음량 맞춤, 모노 변환, 반복 재생을 위한 앞뒤 페이드, 마당 소리 두 녹음을 이어 붙임. 녹음 내용은 바꾸지 않았어요.<br><a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://www.kogl.or.kr/info/licenseType1.do" target="_blank" rel="noopener">공공누리 제1유형</a></p></details>`;
   btn.onclick = () => { sound.unlock(); panel.classList.toggle('show'); };
   document.getElementById('sAmbOn').onchange = e => { sound.setAmb(e.target.checked); label(); };
-  const cOn = document.getElementById('sChantOn');
+  const cOn = document.getElementById('sChantOn'), yb = document.getElementById('sYebul');
   cOn.onchange = e => chant.setOn(e.target.checked);
   document.getElementById('sChant').oninput = e => chant.setVol(+e.target.value);
   chant.onchange = () => { cOn.checked = chant.on; label(); };
+  yb.onclick = () => { if (chant.yebulPlaying) chant.stopYebul(); else chant.playYebul(); };
+  chant.onyebul = (on) => { yb.textContent = on ? '멈추기' : '듣기'; yb.classList.toggle('on', on); };
   document.getElementById('sAmb').oninput = e => sound.setVol('amb', +e.target.value);
   document.getElementById('sSfx').oninput = e => sound.setVol('sfx', +e.target.value);
   label();

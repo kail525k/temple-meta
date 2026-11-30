@@ -1,0 +1,28 @@
+수월(水月) 소리 출처 · 라이선스
+================================
+
+모두 한국저작권위원회 공유마당(https://gongu.copyright.or.kr)에서 무료로 이용할 수 있는 저작물입니다.
+
+1) yeombul-hall.mp3 — 법당 염불
+   「염불소리1」 김용배, 출처 한국저작권위원회, CC BY 4.0
+   https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13254274&menuNo=200020
+   라이선스: https://creativecommons.org/licenses/by/4.0/deed.ko
+   바꾼 점: 모노 변환, 끝의 무음 약 3초 덜어 냄, 음량 맞춤(-20 LUFS), 반복 재생을 위한 앞뒤 페이드
+
+2) yard-seonun-silsang.mp3 — 절 마당 소리 (아래 두 녹음을 4초 겹쳐 이어 붙임)
+   「산_선운산 선운사_새, 샘물, 염불, 목탁」 저작자 JICA, 출처 (재)전주정보문화산업진흥원, 공공누리 제1유형(출처표시)
+   https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13372493&menuNo=200020
+   「산_내변산 실상사_염불과 목탁, 새와 매미」 저작자 JICA, 출처 (재)전주정보문화산업진흥원, 공공누리 제1유형(출처표시)
+   https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13372600&menuNo=200020
+   라이선스: https://www.kogl.or.kr/info/licenseType1.do
+   바꾼 점: 모노 변환, 음량 맞춤, 두 녹음 이어 붙임, 반복 재생을 위한 앞뒤 페이드
+
+3) yebul-seonun.mp3 — 저녁 예불 (누르면 한 번)
+   「산_선운산 선운사_저녁예불, 새소리, 범종, 목어, 운판, 목탁」 저작자 JICA, 출처 (재)전주정보문화산업진흥원, 공공누리 제1유형(출처표시)
+   https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=13372495&menuNo=200020
+   바꾼 점: 모노 변환, 음량 맞춤, 끝 2초 페이드
+
+녹음 내용(염불·소리) 자체는 바꾸지 않았습니다. 원본은 저장소 기록(커밋 54ffe7b, tools/gongu-src)에 남아 있습니다.
+화면 안 '소리 설정(🔊) → 소리 출처'에도 같은 내용을 표시합니다.
+
+sound-art.jpg — 잠금 화면 재생 정보에 쓰는 그림 (수월 대표 이미지에서 잘라 냄)
