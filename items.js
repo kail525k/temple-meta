@@ -73,7 +73,7 @@ function boardTex(title, lines, { w = 960, hh = 0, size = 30, gap = 46 } = {}) {
 // 작은 전각: 기단 · 벽 · 기둥 · 띠 · 지붕 · 현판 (앞 = +z)
 let doorM_ = {};
 const doorMat = (plain) => doorM_[plain ? 1 : 0] || (doorM_[plain ? 1 : 0] = new THREE.MeshStandardMaterial({ color: plain ? '#c9a57a' : '#ffffff', map: doorTex(), roughness: .7 }));
-function smallHall(h, g, { w, d, hh = 1.8, gable = false, roofH = 1.0, plaque = '', plaqueW = 1.2, open = 0, thatch = false, doors = 0, plainDoors = false }) {
+function smallHall(h, g, { w, d, hh = 1.8, gable = false, roofH = 1.0, plaque = '', plaqueW = 1.2, open = 0, thatch = false, doors = 0, plainDoors = false, pyramid = false }) {
   const P = parts(), k = K(), y0 = .3;
   P.box(w + .5, y0, d + .5, h.MAT.stone, 0, y0 / 2, 0);
   if (open) { // 앞 가운데를 열어 둔 전각: 뒤·옆 벽 + 앞 양끝 벽, 어두운 안
@@ -93,8 +93,9 @@ function smallHall(h, g, { w, d, hh = 1.8, gable = false, roofH = 1.0, plaque = 
   if (!thatch) { for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.cyl(.08, .09, hh, 8, R.redCol, sx * w / 2, y0 + hh / 2, sz * d / 2); P.box(w + .06, .14, d + .06, R.band, 0, y0 + hh - .07, 0); }
   P.flush(g);
   const top = y0 + hh, roofMat = thatch ? K().thatch : R.roofTile;
-  if (!gable && !thatch) paljakMesh(g, w + 1.3, d + 1.3, roofH * 1.12, top);
-  else { const geo = gable ? gableRoofGeo(THREE, w + 1.2, d + 1.6, roofH, .1) : hipRoofGeo(THREE, w + 1.3, d + 1.3, roofH, Math.max(.3, w - d * .7), .05); mesh(g, geo, roofMat, 0, top, 0).receiveShadow = false; }
+  if (!gable && !thatch && !pyramid) paljakMesh(g, w + 1.3, d + 1.3, roofH * 1.12, top);
+  else { const geo = gable ? gableRoofGeo(THREE, w + 1.2, d + 1.6, roofH, .1) : hipRoofGeo(THREE, w + 1.3, d + 1.3, roofH, pyramid ? .04 : Math.max(.3, w - d * .7), .05); mesh(g, geo, roofMat, 0, top, 0).receiveShadow = false; }
+  if (pyramid) { mesh(g, new THREE.CylinderGeometry(.16, .22, .3, 8), h.MAT.stoneDark, 0, top + roofH + .1, 0); mesh(g, new THREE.SphereGeometry(.17, 10, 8), h.MAT.stoneDark, 0, top + roofH + .36, 0); } // 사모지붕 꼭대기 절병통
   if (gable) mesh(g, new THREE.BoxGeometry(w + 1.3, .2, .24), h.MAT.stoneDark, 0, top + roofH + .04, 0);
   if (plaque) plate(h, g, plaque, plaqueW, 0, top - .15 - plaqueW * 138 / 512 / 2, d / 2 + .1, { px: 50 }); // 현판 윗단이 단청 띠에 가리지 않게
   return top;
@@ -777,6 +778,57 @@ export function buildItems(h, T) {
         const gb = grp(h, 0, zc + DD / 2 + .1); plate(h, gb, '한국불교역사문화기념관', 3.6, 0, 3.55, 0, { px: 40 });
         signpost(h, 4.8, zc + DD / 2 + 1.6, 0, '한국불교역사문화기념관', '조계종 총무원 · 불교중앙박물관', 1.5);
         spotAt(3.2, zc + DD / 2 + 1.4, 2.8, '조계사 한국불교역사문화기념관', '조계종 총무원과 불교중앙박물관이 있는 건물이에요'); }
+    }
+    if (kind === 'beopjuMore') { // 법주사 (2026.11 한국민족문화대백과·국가유산 해설문·한국관광공사): 일주문 '湖西第一伽藍'(안쪽 '俗離山大法住寺') → 천왕문(앞면 5칸, 현존 최대 · 5.7m 소조사천왕상) → 팔상전 → 쌍사자석등 → 대웅보전 · 오른쪽 원통보전(정사각형 사모지붕) · 석련지와 마주 보는 철솥 · 서쪽 바위 마애여래의좌상
+      const D2 = D / 2;
+      // ── 일주문: 한 칸 두 기둥 · 앞 '湖西第一伽藍' · 안쪽 '俗離山大法住寺'
+      { const z = YZ1 + 15, P = parts();
+        for (const sx of [-1, 1]) { P.cyl(.3, .34, 4.2, 14, R.redCol, sx * 2.3, 2.1, z); P.cyl(.48, .52, .45, 12, R.granite, sx * 2.3, .22, z); h.col(sx * 2.3, z, .52, .52); }
+        P.box(5.4, .32, .38, R.redCol, 0, 3.95, z); P.box(5.6, .16, .6, R.band, 0, 4.18, z);
+        for (let x = -2.9; x <= 2.91; x += .42) { P.box(.2, .3, .95, R.band, x, 4.4, z); P.box(.14, .14, 1.35, R.redCol, x, 4.62, z); }
+        P.box(6.2, .18, 1.9, R.band, 0, 4.78, z);
+        P.flush(h.site, { noSolid: true }); paljakMesh(grp(h, 0, z, 0), 7.4, 3.6, 2.0, 4.86);
+        plate(h, grp(h, 0, z + .22), '湖西第一伽藍', 2.6, 0, 3.45, 0, { px: 50 });
+        plate(h, grp(h, 0, z - .22, Math.PI), '俗離山大法住寺', 2.8, 0, 3.45, 0, { px: 46 });
+        signpost(h, -4.6, z + 1.2, .3, '법주사 일주문', '‘호서제일가람’ 현판 · 충청 으뜸 절', 1.45);
+        spotAt(0, z + 2.6, 3.0, '법주사 일주문', '‘호서제일가람’, 충청 땅의 으뜸 절이라는 현판이 걸린 첫 문이에요'); }
+      // ── 천왕문: 현존하는 천왕문 가운데 가장 크고 넓은 문 · 사천왕 (수월에서는 세 칸으로 줄여 나타냄)
+      { const zc = YZ1 + 6.5; cheonwangmun(h, zc, { front: '천왕문' });
+        signpost(h, -5.8, zc + 2.7, .1, '법주사 천왕문', '가장 큰 천왕문 · 5.7m 사천왕', 1.45);
+        spotAt(0, zc + 2.6, 2.6, '법주사 천왕문', '현존하는 천왕문 가운데 가장 크고 넓은 문 · 5.7m 사천왕이 지켜요'); }
+      // ── 대웅보전 안내
+      signpost(h, -4.8, D2 + 2.6, .2, '법주사 대웅보전', '2층 큰 법당 · 국내 최대 소조 삼불', 1.45);
+      spotAt(-3.6, D2 + 1.9, 2.6, '법주사 대웅보전', '1624년 다시 지은 2층 큰 법당 · 높이 5.5m 소조 삼불을 모셨어요');
+      // ── 원통보전: 앞면·옆면 3칸 정사각형 · 사모지붕 · 관세음보살 (대웅보전 오른쪽)
+      { const g = grp(h, SX + 4.4, .6, RIGHT), w = 4.6;
+        smallHall(h, g, { w, d: w, hh: 2.4, roofH: 2.0, pyramid: true, plaque: '圓通寶殿', plaqueW: 1.35, doors: 3 }); colG(h, g, 0, 0, w / 2 + .3, w / 2 + .3);
+        signpost(h, ...toSite(g, -2.9, 3.0), RIGHT, '법주사 원통보전', '정사각형 사모지붕 · 관세음보살', 1.45);
+        spot(g, 0, 3.4, 3.0, '법주사 원통보전', '앞면·옆면 3칸 정사각형에 사모지붕을 얹은 관음 법당이에요'); }
+      // ── 철솥(철확): 석련지와 마주 보는 통일신라의 큰 무쇠솥
+      { const g = grp(h, -FX - .6, FZ + 5.6, LEFT), P = parts(), iron = new THREE.MeshStandardMaterial({ color: '#3d3833', roughness: .55, metalness: .55, side: THREE.DoubleSide });
+        P.box(3.6, .22, 3.6, R.granite2, 0, .11, 0);
+        for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; P.box(.42, .5, .42, R.granite, Math.sin(a) * 1.1, .45, Math.cos(a) * 1.1); } // 솥을 괸 돌
+        const prof = [[.2, 0], [.8, .05], [1.25, .3], [1.5, .7], [1.55, .98], [1.75, 1.02], [1.75, 1.1], [1.5, 1.1], [1.42, .72], [1.15, .36], [.7, .18], [0, .14]].map(([r, y]) => new THREE.Vector2(r, y));
+        P.put(new THREE.LatheGeometry(prof, 30).translate(0, .62, 0), iron); P.flush(g);
+        colG(h, g, 0, 0, 1.85, 1.85);
+        signpost(h, ...toSite(g, 2.0, 2.2), LEFT, '법주사 철솥 · 보물', '석련지와 마주 보는 큰 무쇠솥', 1.45);
+        spot(g, 0, 2.4, 2.8, '법주사 철솥', '통일신라 때 부어 만든 20톤 남짓한 큰 무쇠솥이에요'); }
+      // ── 마애여래의좌상: 서쪽 큰 바위에 돋을새김한 고려의 미륵불 (수월에서는 앉은 부처님으로 간단히 나타냄)
+      { const x = -(SX + 4.6), z = -D2 - 2.6, P = parts();
+        P.box(4.2, 5.0, 1.3, R.rock2, x, 2.5, z - .35);
+        for (const [dx, dy, dz, r] of [[-1.6, 1.3, .1, .9], [1.6, 1.5, 0, .95], [-1.5, 3.5, -.1, .9], [1.55, 3.6, -.2, .95], [0, 4.9, -.3, 1.25], [-.9, 4.7, -.2, .85], [1.0, 4.8, -.3, .9], [-1.8, .4, .2, .6], [1.8, .45, .2, .6]]) P.ball(r, rnd() < .5 ? R.rock : R.rock2, x + dx, dy, z + dz, 1, 1, .7);
+        P.box(2.8, 3.8, .1, M('#9a958b'), x, 2.3, z + .3);
+        P.box(2.4, .45, 1.3, R.granite2, x, .225, z + .78);
+        P.flush(h.site);
+        mesh(h.site, new THREE.TorusGeometry(.6, .045, 6, 28), M('#8a857b'), x, 2.85, z + .36); const halo2 = mesh(h.site, new THREE.TorusGeometry(1.25, .05, 6, 32), M('#8a857b'), x, 2.05, z + .36); halo2.scale.y = 1.35;
+        const ph = new THREE.Group(); ph.position.set(x, .45, z + .72); h.site.add(ph);
+        mesh(ph, new THREE.SphereGeometry(.65, 14, 10), M('#a19b90'), 0, .55, 0).scale.set(1.2, .8, .5);
+        mesh(ph, new THREE.SphereGeometry(.45, 14, 10), M('#a19b90'), 0, 1.35, 0).scale.set(1, 1.2, .5);
+        mesh(ph, new THREE.SphereGeometry(.3, 14, 10), M('#a19b90'), 0, 2.0, 0).scale.set(1, 1.1, .6);
+        h.fig.push({ k: 'amita', tint: 'stone', lx: x, ly: .45, lz: z + .64, h: 2.6, ry: 0, ph: [ph] });
+        h.col(x, z + .1, 2.3, 1.2);
+        signpost(h, x + 2.2, z + 1.8, -.2, '법주사 마애여래의좌상', '큰 바위에 새긴 고려의 미륵불', 1.5);
+        spotAt(x, z + 1.4, 3.0, '법주사 마애여래의좌상', '높이 6m쯤 되는 큰 바위에 의자에 앉은 모습으로 새긴 고려의 미륵불이에요'); }
     }
     if (kind === 'bongeunMore') { // 봉은사 (2026.11 디지털강남문화대전·불교신문 사찰순례·서울 미디어허브·봉은사 템플스테이 사찰소개·한국민족문화대백과): 진여문(사천왕) → 연등 길·포대화상 연못 → 법왕루(정면 7칸, 아래로 지나감) → 삼층석탑·대웅전 · 오른쪽 선불당, 그 뒤 지장전 · 왼쪽 심검당 · 대웅전 뒤 영산전·북극보전·영각(홍매화) · 서쪽 미륵대불 광장·미륵전·판전
       const D2 = D / 2, gl = c => glow(c, .3);
