@@ -117,6 +117,64 @@ export async function loadMonkGLB(url, { height = 1.11, onProgress, closedUrl = 
   let sitVec = new THREE.Vector3();
   if (B.Hips) { const hw = wp(B.Hips), par = B.Hips.parent, drop = Math.max(0, hw.y - height * .075); sitVec = par.worldToLocal(hw.clone().add(new THREE.Vector3(0, -drop, 0))).sub(par.worldToLocal(hw.clone())); }
 
+  // ── 큰절(오체투지): 무릎 꿇고 발뒤꿈치에 앉기 → 윗몸을 숙여 이마를 바닥에 → 두 손을 머리 옆 바닥에 짚고 손바닥을 뒤집어 들어 올림(접족례) ──
+  //    로드할 때 자세를 한 번 맞춰 보며 골반 높이·숙일 각도·손 짚을 자리를 재 둠 (아기 스님 체형에 맞게)
+  const heelQ = new Map();
+  for (const sd of ['Left', 'Right']) {
+    const up = B[sd + 'UpLeg'], lg = B[sd + 'Leg'], ft = B[sd + 'Foot'];
+    if (up) heelQ.set(up, restQ(up).clone().multiply(axisRot(up, X, -1.5)));
+    if (lg) heelQ.set(lg, restQ(lg).clone().multiply(axisRot(lg, X, 2.72)));
+    if (ft) heelQ.set(ft, restQ(ft).clone().multiply(axisRot(ft, X, 1.05)));
+  }
+  const hipsAx = B.Hips ? localAxis(B.Hips, X) : null, neckAx = B.Neck ? localAxis(B.Neck, X) : null;
+  const spineAx = [['Spine', .4], ['Spine1', .32], ['Spine2', .28]].filter(([k]) => B[k]).map(([k, w]) => ({ b: B[k], w, ax: localAxis(B[k], X) }));
+  // 머리·몸통에서 바닥에 닿을 만한 점들 (스키닝 반영 위치로 잼)
+  const probe = (pred, max = 500) => { const out = []; for (const m of meshes) { if (!m.isSkinnedMesh) continue; const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, n = m.geometry.attributes.position.count; const ids = new Set(pred.map(b => m.skeleton.bones.indexOf(b)).filter(i => i >= 0)); if (!ids.size) continue; const step = Math.max(1, Math.floor(n / (max * 6))); for (let i = 0; i < n && out.length < max; i += step) { let w = 0; for (let k = 0; k < 4; k++) if (ids.has(si.getComponent(i, k))) w += sw.getComponent(i, k); if (w > .6) out.push([m, i]); } } return out; };
+  const headPts = probe([B.Head, ...bones.filter(b => /headtop|headfront/i.test(b.name))].filter(Boolean));
+  const _v = new THREE.Vector3();
+  const minY = pts => { let y = 1e9; for (const [m, i] of pts) { m.getVertexPosition(i, _v); m.localToWorld(_v); if (_v.y < y) y = _v.y; } return y; };
+  const frontZ = pts => { let z = -1e9; for (const [m, i] of pts) { m.getVertexPosition(i, _v); m.localToWorld(_v); if (_v.z > z) z = _v.z; } return z; };
+  const PROST = { heelVec: new THREE.Vector3(), Fh: .9, Fs: .9, Fn: .35, hand: { L: new THREE.Vector3(), R: new THREE.Vector3() }, back: 0, ok: false };
+  const poseAt = (heel, fold) => { // 쉬는 자세에서 큰절 자세를 만들어 봄 (재기용)
+    bones.forEach(b => { const r = rest.get(b); b.quaternion.copy(r.q); b.position.copy(r.p); });
+    for (const [b, q] of kneelQ) b.quaternion.copy(q);
+    for (const [b, q] of heelQ) b.quaternion.slerp(q, heel);
+    if (B.Hips) B.Hips.position.add(PROST.heelVec.clone().multiplyScalar(heel));
+    applyFold(fold); scene.updateMatrixWorld(true);
+  };
+  function applyFold(f) {
+    if (!f || !B.Hips || !hipsAx) return;
+    const r = new THREE.Quaternion().setFromAxisAngle(hipsAx, PROST.Fh * f), ri = r.clone().invert();
+    B.Hips.quaternion.multiply(r); for (const sd of ['Left', 'Right']) if (B[sd + 'UpLeg']) B[sd + 'UpLeg'].quaternion.premultiply(ri);
+    for (const { b, w, ax } of spineAx) b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, PROST.Fs * w * f));
+    if (neckAx) B.Neck.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(neckAx, PROST.Fn * f));
+  }
+  if (B.Hips && B.LeftLeg && headPts.length) {
+    try {
+      scene.updateMatrixWorld(true); const restFront = frontZ(headPts);
+      // 1) 발뒤꿈치에 앉았을 때 무릎(정강이)이 바닥에 닿도록 골반 높이
+      poseAt(1, 0);
+      const knee = Math.min(wp(B.LeftLeg).y, B.RightLeg ? wp(B.RightLeg).y : 1e9), want = height * .045;
+      const hw = wp(B.Hips), par = B.Hips.parent;
+      PROST.heelVec = par.worldToLocal(hw.clone().add(new THREE.Vector3(0, want - knee, 0))).sub(par.worldToLocal(hw.clone())).add(dropVec.clone().multiplyScalar(0));
+      PROST.heelVec.add(new THREE.Vector3()); // (골반 기준 위치는 쉬는 자세 + heelVec)
+      // 2) 이마가 바닥에 살짝 닿을 만큼 숙이는 각도 (골반·허리·목 비율은 그대로, 크기만 찾음)
+      const base0 = { Fh: PROST.Fh, Fs: PROST.Fs, Fn: PROST.Fn }; let lo = 0, hi = 1.9;
+      for (let it = 0; it < 22; it++) { const m = (lo + hi) / 2; PROST.Fh = base0.Fh * m; PROST.Fs = base0.Fs * m; PROST.Fn = base0.Fn * m; poseAt(1, 1); if (minY(headPts) > height * .012) lo = m; else hi = m; }
+      const k = (lo + hi) / 2; PROST.Fh = base0.Fh * k; PROST.Fs = base0.Fs * k; PROST.Fn = base0.Fn * k;
+      // 3) 손 짚을 자리: 이마 양옆, 어깨 너비만큼 · 바닥 높이
+      poseAt(1, 1);
+      const hz = frontZ(headPts), sL = B.LeftArm ? wp(B.LeftArm) : new THREE.Vector3(.1, 0, 0), sR = B.RightArm ? wp(B.RightArm) : new THREE.Vector3(-.1, 0, 0);
+      const toRoot = v => root.worldToLocal(v.clone());
+      // 아기 스님은 팔이 짧아 머리 옆, 어깨와 이마 사이 바닥을 짚게 함
+      PROST.hand.L = toRoot(new THREE.Vector3(sL.x * 1.9, height * .025, sL.z + (hz - sL.z) * .5));
+      PROST.hand.R = toRoot(new THREE.Vector3(sR.x * 1.9, height * .025, sR.z + (hz - sR.z) * .5));
+      PROST.back = Math.max(0, (hz - restFront) * .5); // 엎드리면 몸이 앞으로 나가므로, 그만큼 뒤로 물러 앉아 방석 위에서 절하게
+      PROST.ok = true; info.prost = { k: +k.toFixed(3), heel: PROST.heelVec.toArray().map(v => +v.toFixed(3)), hand: PROST.hand.L.toArray().map(v => +v.toFixed(3)) };
+    } catch (e) { info.prostErr = e.message; }
+    bones.forEach(b => { const r = rest.get(b); b.quaternion.copy(r.q); b.position.copy(r.p); }); scene.updateMatrixWorld(true);
+  }
+
   // 허리 숙이기 축 (뼈마다 로컬 축)
   const spineBones = [['Spine', .5], ['Spine1', .3], ['Spine2', .2]].filter(([k]) => B[k]).map(([k, w]) => ({ b: B[k], w, ax: localAxis(B[k], X) }));
   const headAx = B.Head ? { x: localAxis(B.Head, X), z: localAxis(B.Head, new THREE.Vector3(0, 0, 1)) } : null;
@@ -158,7 +216,7 @@ export async function loadMonkGLB(url, { height = 1.11, onProgress, closedUrl = 
   let closedTex = null, lastShut = false;
   if (closedUrl && skinMats.length) loadClosedTex(closedUrl, skinMats[0].map).then(t => { if (t) { closedTex = t; lids.forEach(m => { m.visible = false; }); } });
 
-  const touched = [...new Set([...hapQ.keys(), ...lapQ.keys(), ...sitQ.keys(), ...kneelQ.keys(), ...spineBones.map(o => o.b), B.Head, B.Hips].filter(Boolean))];
+  const touched = [...new Set([...hapQ.keys(), ...lapQ.keys(), ...sitQ.keys(), ...kneelQ.keys(), ...heelQ.keys(), ...spineBones.map(o => o.b), B.Head, B.Neck, B.Hips, B.LeftUpLeg, B.RightUpLeg, B.LeftArm, B.LeftForeArm, B.LeftHand, B.RightArm, B.RightForeArm, B.RightHand].filter(Boolean))];
   const base = new Map(touched.map(b => [b, { q: b.quaternion.clone(), p: b.position.clone() }])); let haveBase = false;
   // ── 손으로 잡기(매 프레임 IK): 두 손을 월드 좌표의 목표(예: 당목 줄)에 맞춤 — 팔꿈치는 아래·바깥으로 ──
   const _S = new THREE.Vector3(), _E = new THREE.Vector3(), _H = new THREE.Vector3(), _T = new THREE.Vector3(), _E2 = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -203,9 +261,21 @@ export async function loadMonkGLB(url, { height = 1.11, onProgress, closedUrl = 
     // 합장
     if (st.hap > 0) for (const [b, q] of hapQ) b.quaternion.slerp(q, st.hap);
     // 무릎 꿇기
+    const heel = PROST.ok ? (st.heel || 0) : 0;
     if (st.kneel > 0) {
       for (const [b, q] of kneelQ) b.quaternion.slerp(q, st.kneel);
-      if (B.Hips) B.Hips.position.addScaledVector(dropVec, st.kneel);
+      if (B.Hips) B.Hips.position.addScaledVector(dropVec, st.kneel * (1 - heel));
+    }
+    // 큰절: 발뒤꿈치에 앉기 → 윗몸 숙이기 → 손을 바닥에 · 손바닥 뒤집어 들기
+    if (heel > 0) { for (const [b, q] of heelQ) b.quaternion.slerp(q, heel); if (B.Hips) B.Hips.position.addScaledVector(PROST.heelVec, heel); }
+    if (PROST.ok && st.fold > 0) applyFold(st.fold);
+    if (PROST.ok) root.position.z = -PROST.back * Math.max(st.fold || 0, (st.heel || 0) * .35);
+    if (PROST.ok && st.hands > 0) {
+      root.updateWorldMatrix(true, true); const lift = (st.palm || 0) * height * .11;
+      for (const [sd, k] of [['Left', 'L'], ['Right', 'R']]) {
+        const t = PROST.hand[k].clone(); t.y += lift; t.z -= (st.palm || 0) * height * .03; root.localToWorld(t); reach(sd, t, st.hands);
+        const hd = B[sd + 'Hand']; if (hd) hd.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(Y, (sd === 'Left' ? 1 : -1) * Math.PI * .85 * (st.palm || 0)));
+      }
     }
     // 허리 숙이기
     if (st.bend) { const tot = st.bend * (st.kneel > .3 ? 1.35 : .85); for (const { b, w, ax } of spineBones) b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(ax, tot * w)); }
@@ -220,7 +290,7 @@ export async function loadMonkGLB(url, { height = 1.11, onProgress, closedUrl = 
     if (closedTex) { if (shut !== lastShut) { lastShut = shut; for (const m of skinMats) { const t = shut ? closedTex : m.userData.openMap; m.map = t; if (m.emissiveMap) m.emissiveMap = t; } } }
     else lids.forEach(m => { m.visible = shut; });
   }
-  return { root, scene, mixer, update, info, lids, B, hasClip: n => extra.has(n) };
+  return { root, scene, mixer, update, info, lids, B, hasClip: n => extra.has(n), prostOk: () => PROST.ok };
 }
 
 // 머리(Head 뼈 가중치가 큰) 앞쪽 삼각형을 촘촘히 샘플링해 텍스처가 아주 어두운 곳(눈동자)을 찾음

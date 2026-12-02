@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createBabyMonk } from './avatar.js?v=4';
-import { loadMonkGLB, shareClip, loadClip } from './monk-glb.js?v=6';
+import { loadMonkGLB, shareClip, loadClip } from './monk-glb.js?v=7';
 import { buildHall } from './hall.js?v=16';
 import { buildPagoda, buildExtras, buildBackdrop, buildSea, buildHyuhyu, yonggungFrame, buildYonggung, treeKit } from './regional.js?v=38';
 import { buildItems, buildLantern, buildGate } from './items.js?v=25';
@@ -1072,13 +1072,22 @@ function nearBowSpot(maxD) {
   const [lx, lz] = W2L(avatar.position.x, avatar.position.z);
   return hall.isInside(lx, lz) && Math.hypot(lx - hall.bowSpot.lx, lz - hall.bowSpot.lz) < maxD;
 }
-function startSambae() {
+function addDays108() { try { const k = 'suwol.108', d = JSON.parse(localStorage.getItem(k) || '{}'), today = new Date().toLocaleDateString('sv'); d.days = d.days || []; if (!d.days.includes(today)) d.days.push(today); d.total = (d.total || 0) + 1; localStorage.setItem(k, JSON.stringify(d)); } catch (e) { } }
+// 큰절 한 번(약 6.4초)의 순서: 합장 → 무릎 꿇기 → 발뒤꿈치에 앉기 → 두 손 바닥 → 이마를 바닥에(오체투지) → 손바닥 뒤집어 들기(접족례) → 거두고 일어나기
+const BOW_PER = 6.4, BOW_TOUCH = 3.1;
+function prostAt(t) {
+  const up = ss(.6, 1.5, t) * (1 - ss(5.3, 6.2, t)), heel = ss(1.4, 2.1, t) * (1 - ss(4.9, 5.5, t)), hands = ss(1.9, 2.6, t) * (1 - ss(4.5, 5.1, t));
+  const fold = ss(2.3, BOW_TOUCH, t) * (1 - ss(4.1, 4.8, t)), palm = ss(3.25, 3.6, t) * (1 - ss(3.75, 4.1, t));
+  return { kneel: up, heel, hands, fold, palm, hap: Math.max(0, 1 - hands) * (t < .6 ? ss(0, .4, t) : 1) };
+}
+function startSambae(total = 3) {
   let [x, z] = L2W(hall.bowSpot.lx, hall.bowSpot.lz);
   for (const ox of [0, .85, -.85, 1.7, -1.7]) { const [tx, tz] = L2W(hall.bowSpot.lx + ox, hall.bowSpot.lz); if (!othersNear(tx, tz, MONK_R * 1.8, true).length && !blockedAt(tx, tz, hall.FY + .02)) { x = tx; z = tz; break; } } // 다른 분이 절하는 자리면 옆에 나란히
   avatar.position.set(x, hall.FY, z); avatar.rotation.y = faceHall();
   yaw = behind(); dist = 3.6; pitch = .3; intro = -1; pose = null;
-  sam = { t: 0, rung: -1 };
-  toast('🙇 부처님께 삼배를 올려요');
+  sam = { t: 0, rung: -1, total, P: null };
+  if (glb && glb.prostOk && glb.prostOk()) { yaw = behind() + 1.2; dist = 3.9; pitch = .2; } // 큰절은 옆에서 보이게
+  toast(total === 108 ? '📿 108배를 시작해요 · 움직이거나 ‘그만하기’를 누르면 멈춰요' : '🙇 부처님께 삼배를 올려요', 2600);
 }
 function tryBow() {
   if (sam) return;
@@ -1312,15 +1321,19 @@ function step() {
   // 자세: 합장 · 절 · 삼배
   let hap = 0;
   if (sam) {
-    sam.t += sam.hold ? 0 : dt; const per = 2.7, n = Math.floor(sam.t / per), t = sam.t - n * per;
-    if (n >= 3) {
-      sam = null; resetBody(); bowCount++; done('sambae'); bell(.32); pose = 'hap'; poseT = 1.75; // 합장을 천천히 풀며 마무리
-      toast('🙏 삼배를 올렸어요. 마음이 한결 편안해지길 바라요', 3600);
+    sam.t += sam.hold ? 0 : dt;
+    const real = !!(glb && glb.prostOk && glb.prostOk()), per = real ? BOW_PER : 2.7, n = Math.floor(sam.t / per), t = sam.t - n * per;
+    if (n >= sam.total) {
+      const tot = sam.total; sam = null; resetBody(); bowCount++; done('sambae'); bell(.32); pose = 'hap'; poseT = 1.75; // 합장을 천천히 풀며 마무리
+      if (tot === 108) { addDays108(); toast('📿 108배를 모두 마쳤어요. 정말 애쓰셨어요 🙏', 4200); } else toast('🙏 삼배를 올렸어요. 마음이 한결 편안해지길 바라요', 3600);
+    } else if (real) {
+      sam.P = prostAt(t); hap = sam.P.hap;
+      if (t > BOW_TOUCH && sam.rung !== n) { sam.rung = n; addBow(1); bell(.18); toast(sam.total === 108 ? `📿 ${n + 1} / 108` : `🙇 ${n + 1}배`, 1200); }
     } else {
       hap = t < 1 ? (n > 0 ? 1 : ss(0, .4, t)) : t < 1.9 ? 1 - .75 * ss(1, 1.4, t) : .25 + .75 * ss(1.9, 2.5, t);
       const kneel = ss(.45, .95, t) * (1 - ss(2, 2.5, t)), bend = ss(1, 1.45, t) * (1 - ss(1.85, 2.3, t));
       body.position.y = -kneel * .2; body.rotation.x = bend * 1.0; headG.rotation.x = bend * .3;
-      if (t > 1.2 && sam.rung !== n) { sam.rung = n; addBow(1); bell(.18); toast(`🙇 ${n + 1}배`, 1200); }
+      if (t > 1.2 && sam.rung !== n) { sam.rung = n; addBow(1); bell(.18); toast(sam.total === 108 ? `📿 ${n + 1} / 108` : `🙇 ${n + 1}배`, 1200); }
     }
   } else if (pose) {
     poseT += poseHold ? 0 : dt; const dur = pose === 'hap' ? 2.2 : 2.0;
@@ -1337,6 +1350,7 @@ function step() {
   if (bellGrip.w > .02) ST.grip = bellGrip;
   if (wsPose.on) { ST.kneel = Math.max(ST.kneel, wsPose.kneel); ST.bend = wsPose.bend; ST.headX = wsPose.headX; ST.headZ = wsPose.headZ; ST.closed = wsPose.closed; ST.blink = false; ST.hap = 0; if (wsPose.walk) { ST.walkAmp = wsPose.walk; ST.speed = 1.4; } }
   if (wsGrip.w > .02) ST.grip = wsGrip; // 소원돌 양옆을 두 손으로
+  if (sam && sam.P) { const P = sam.P; ST.kneel = P.kneel; ST.heel = P.heel; ST.fold = P.fold; ST.hands = P.hands; ST.palm = P.palm; ST.bend = 0; ST.headX = 0; ST.closed = true; } else { ST.heel = ST.fold = ST.hands = ST.palm = 0; }
   if (glb) glb.update(dt, ST);
   if (chore && chore.world && glb) { glb.root.updateMatrixWorld(true); gripBroom(chore.mesh, glb, avatar.position.y); }
   netTick(dt, ST); updatePeers(dt);
@@ -1798,7 +1812,7 @@ const ctxBar = document.getElementById('ctxBar'); let ctxKey = '', ctxActs = [];
 function updateCtx(inside, dBow, lx, lz) {
   const acts = [];
   if (!sam && !tapdori) {
-    if (inside && dBow < 2.2 && !sit) acts.push(['🙇 여기서 삼배 올리기', startSambae]);
+    if (inside && dBow < 2.2 && !sit) { acts.push(['🙇 여기서 삼배 올리기', () => startSambae(3)]); acts.push(['📿 108배 하기', () => startSambae(108), 'plain']); }
     if (inside && !sit) acts.push(['🪔 향 올리기', offerIncense]);
     if (inside) acts.push([sit ? '🙂 일어나기' : '🧘 방석에 앉기', toggleSit]);
     if (!inside && cur && cur.pagoda && Math.hypot(avatar.position.x - cur.pagoda.x, avatar.position.z - cur.pagoda.z) < (cur.pagodaR || 2.7) + 1.9) acts.push(['🪷 탑돌이 시작', () => startTapdori(cur)]);
@@ -1825,6 +1839,7 @@ function updateCtx(inside, dBow, lx, lz) {
       }
     }
   }
+  if (sam && sam.total === 108) acts.push([`✋ 그만하기 (${Math.max(0, sam.rung + 1)}배)`, () => { const n = Math.max(0, sam.rung + 1); sam = null; resetBody(); pose = 'hap'; poseT = 1.2; toast(`🙏 ${n}배에서 멈췄어요 · 다음에 또 이어 해요`, 2600); }, 'plain']);
   if (!sam && !tapdori && !inside && !chore && cur && cur.spots) { // 안내판 가까이: 크게 펼쳐 읽기
     let bp = null, bd = 1e9; for (const p of cur.spots) { if (!p.board) continue; const d = Math.hypot(lx - p.lx, lz - p.lz); if (d < p.r && d < bd) { bd = d; bp = p; } }
     if (bp) acts.push(['📜 안내판 읽기', () => openBoard(bp.board)]); }
@@ -2205,7 +2220,7 @@ function onState(p) {
   P.goal = { x, y: p.y || 0, z, ry: p.ry || 0 };
   const s = p.s || [];
   if ((p.tl || 0) !== (P.tl || 0)) { P.tl = p.tl || 0; if (P.toolM) { P.toolM.removeFromParent(); P.toolM = null; } if (P.tl) P.toolM = holdTool(P.glb ? P.glb.root : P.g, P.tl === 1 ? 'broom' : 'rag'); } // 함께 운력: 다른 분의 비·걸레
-  P.goalSt = { sit: s[0] || 0, walkAmp: s[1] || 0, speed: s[2] || 0, hap: s[3] || 0, kneel: s[4] || 0, bend: s[5] || 0, headX: s[6] || 0, headZ: s[7] || 0, closed: !!s[8] };
+  P.goalSt = { sit: s[0] || 0, walkAmp: s[1] || 0, speed: s[2] || 0, hap: s[3] || 0, kneel: s[4] || 0, bend: s[5] || 0, headX: s[6] || 0, headZ: s[7] || 0, closed: !!s[8], heel: s[9] || 0, fold: s[10] || 0, hands: s[11] || 0, palm: s[12] || 0 };
   const b = Array.isArray(p.b) ? p.b : null; P.bell = b ? +b[0] || 0 : 0; P.back = !!(b && b[3]); // 범종 당목
   if (b && !bellHold) bellRemote = { id: p.id, nick: p.n, mode: P.bell, th: (+b[1] || 0) / 1000, om: (+b[2] || 0) / 1000, back: P.back, t: performance.now() };
   else if (!b && bellRemote && bellRemote.id === p.id) bellRemote = null;
@@ -2219,7 +2234,7 @@ function updatePeers(dt) {
     const g = P.g; g.position.x += (P.goal.x - g.position.x) * k; g.position.y += (P.goal.y - g.position.y) * k; g.position.z += (P.goal.z - g.position.z) * k;
     let d = P.goal.ry - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * k;
     if (P.glb && P.goalSt) {
-      const S = P.st, G = P.goalSt; for (const key of ['sit', 'walkAmp', 'speed', 'hap', 'kneel', 'bend', 'headX', 'headZ']) S[key] += (G[key] - S[key]) * k; S.closed = G.closed;
+      const S = P.st, G = P.goalSt; for (const key of ['sit', 'walkAmp', 'speed', 'hap', 'kneel', 'bend', 'headX', 'headZ', 'heel', 'fold', 'hands', 'palm']) S[key] = (S[key] || 0) + ((G[key] || 0) - (S[key] || 0)) * k; S.closed = G.closed;
       P.blinkT -= dt; S.blink = P.blinkT < .12; if (P.blinkT < 0) P.blinkT = 2 + Math.random() * 3;
       const pc = P.tl === 1 && SWEEP_OK && P.glb.hasClip('sweep'); S.sweep = pc ? 1 : 0; if (pc) S.bend = 0;
       if (P.grip && !(P.bell > 0 && bellRemoteOn() && bellRemote.id === P.id)) P.grip.w = Math.max(0, P.grip.w - dt * 5); // 당목 줄을 놓으면 손을 내림
@@ -2238,7 +2253,7 @@ function netTick(dt, ST) {
   const q = v => Math.round(v * 100) / 100, x = avatar.position.x, z = avatar.position.z;
   let tn = '', lx = 0, lz = 0;
   if (cur && cur.YARD) { const [a, b] = W2L(x, z), Y = cur.YARD; if (a > Y.x0 - 4 && a < Y.x1 + 4 && b > Y.z0 - 4 && b < Y.z1 + 6) { tn = cur.name; lx = q(a); lz = q(b); } }
-  const s = [q(ST.sit), q(ST.walkAmp), q(ST.speed), q(ST.hap), q(ST.kneel), q(ST.bend), q(ST.headX), q(ST.headZ), ST.closed ? 1 : 0];
+  const s = [q(ST.sit), q(ST.walkAmp), q(ST.speed), q(ST.hap), q(ST.kneel), q(ST.bend), q(ST.headX), q(ST.headZ), ST.closed ? 1 : 0, q(ST.heel || 0), q(ST.fold || 0), q(ST.hands || 0), q(ST.palm || 0)];
   const msg = { id: ME.id, n: ME.nick, tn, lx, lz, x: q(x), z: q(z), y: q(avatar.position.y), ry: q(avatar.rotation.y), s, tl: chore ? (chore.kind === 'broom' ? 1 : 2) : 0 };
   if (BELL && (bellHold || bellCtrlT > 0)) msg.b = [bellHold ? (bellHold.pulling ? 2 : 1) : 0, Math.round(BELL.theta * 1000), Math.round(BELL.omega * 1000), bellHold && bellStep.back ? 1 : 0]; // 범종 당목: 잡음/당김·각도·속도·뒷걸음
   const key = JSON.stringify(msg);
@@ -2405,6 +2420,8 @@ if (/[?&]dbg/.test(location.search) || location.hash === '#dbg') window.__t = {
   cam(y, d, p) { yaw = y; dist = d; pitch = p; intro = -1; },
   npcAt: () => npc && { x: +npc.x.toFixed(2), z: +npc.z.toFixed(2), goal: npc.goal, open: npc.T ? openGround(npc.x, npc.z, 0) : null },
   leafAudit: () => { const T = cur, LV = T && T.leaves; if (!LV) return null; let bad = 0; for (const L of LV.list) if (L.st === 0 && !openGround(L.x, L.z, 0)) bad++; return { n: LV.list.length, bad }; },
+  boneY: () => glb ? Object.fromEntries(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'Head', 'LeftHand'].map(k => { const v = glb.B[k].getWorldPosition(new THREE.Vector3()); return [k, [+(v.x - avatar.position.x).toFixed(3), +(v.y - avatar.position.y).toFixed(3), +(v.z - avatar.position.z).toFixed(3)]]; })) : null,
+  avShot(ang = 1.57, d = 2.2, h = .7, ty = .35, fov = 45) { const a = avatar.rotation.y + ang, x = avatar.position.x + Math.sin(a) * d, z = avatar.position.z + Math.cos(a) * d, f0 = camera.fov; camera.position.set(x, avatar.position.y + h, z); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(avatar.position.x, avatar.position.y + ty, avatar.position.z); renderer.render(scene, camera); const u = renderer.domElement.toDataURL('image/jpeg', .85); camera.fov = f0; camera.updateProjectionMatrix(); return u; }, // 시험용: 아바타 옆에서 한 장
   snap(lx, ly, lz, tx, ty, tz, fov = 55) { const [x, z] = L2W(lx, lz), [X, Z] = L2W(tx, tz), f0 = camera.fov; camera.position.set(x, ly, z); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(X, ty, Z); renderer.render(scene, camera); camera.fov = f0; camera.updateProjectionMatrix(); }, // 사진 대조용: 사찰 좌표로 카메라를 바로 놓고 한 장
   view: () => ({ yaw: +yaw.toFixed(3), face: +avatar.rotation.y.toFixed(3), joy: { ...joy }, mv: !!moveTarget, tap: DBG.tap, sam: !!sam, bell: !!bellHold }),
   peers: () => [...peers.values()].map(P => ({ nick: P.nick, vis: P.g.visible, bell: P.bell || 0, glb: !!P.glb })),
@@ -2414,7 +2431,7 @@ if (/[?&]dbg/.test(location.search) || location.hash === '#dbg') window.__t = {
   back(d = 3, p = .2) { intro = -1; yaw = behind(); dist = d; pitch = p; },
   hap(hold) { sam = null; pose = 'hap'; poseT = hold ?? 0; poseHold = hold !== undefined; },
   bow(hold) { sam = null; pose = 'bow'; poseT = hold ?? 0; poseHold = hold !== undefined; },
-  sam(t) { startSambae(); if (t !== undefined) { sam.t = t; sam.hold = true; } },
+  sam(t, total) { startSambae(total || 3); if (t !== undefined) { sam.t = t; sam.hold = true; } },
   release() { poseHold = false; if (sam) sam.hold = false; },
   walk(on, run) { keys.KeyW = !!on; keys.ShiftLeft = !!run; },
   sweepOK(v = true) { SWEEP_OK = v; },
