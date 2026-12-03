@@ -1,0 +1,17 @@
+{
+  "name": "수월(水月) · 전국 사찰 온라인 순례",
+  "short_name": "수월",
+  "description": "오늘 하루, 수월하셨나요? 실제 절을 걸어서 돌고, 법당에서 삼배를 올려요",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#16213f",
+  "theme_color": "#16213f",
+  "lang": "ko",
+  "icons": [
+    { "src": "/assets/icons/suwol-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/suwol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/suwol-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/icons/suwol-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
