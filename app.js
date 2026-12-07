@@ -1089,26 +1089,34 @@ function startSambae(total = 3) {
   if (glb && glb.prostOk && glb.prostOk()) { yaw = behind() + 1.2; dist = 3.9; pitch = .2; } // 큰절은 옆에서 보이게
   toast(total === 108 ? '📿 108배를 시작해요 · 움직이거나 ‘그만하기’를 누르면 멈춰요' : '🙇 부처님께 삼배를 올려요', 2600);
 }
+// 절하기: 법당 안 절 자리 근처면 바로 삼배, 아니면 법당 절 자리까지 알아서 걸어가 방석에서 삼배 (걷는 중 조이스틱·화면을 누르면 취소)
+let autoBow = 0;
 function tryBow() {
   if (sam) return;
-  if (nearBowSpot(2.6)) startSambae();
-  else { pose = 'bow'; poseT = 0; addBow(1); toast('🙇 공손히 절을 올렸어요'); }
+  if (autoBow && moveTarget) { autoBow = 0; moveTarget = null; markMove(null); toast('🚶 법당 가기를 멈췄어요', 1300); return; }
+  if (!hall) { pose = 'bow'; poseT = 0; addBow(1); toast('🙇 공손히 절을 올렸어요'); return; }
+  if (nearBowSpot(2.6)) { startSambae(); return; }
+  if (sit) standUp(); if (tapdori) stopTapdori(); if (chore) dropTool(true); pose = null; intro = -1;
+  const [x, z] = L2W(hall.bowSpot.lx, hall.bowSpot.lz);
+  if (goToW(x, z, hall.FY, true)) { autoBow = 3; toast(`🚶 ${CFG.hall.name}으로 걸어가서 삼배를 올릴게요 · 다시 누르면 멈춰요`, 2600); }
+  else { startSambae(); } // 길이 너무 멀거나 막히면 법당 방석으로 바로 모심
 }
+function arriveBow() { const n = autoBow; autoBow = 0; if (n && hall && !sam) startSambae(n); }
 function doHap() { if (sam) return; if (sit) standUp(); pose = 'hap'; poseT = 0; toast('🙏 마음을 모아 합장했어요'); done('hap'); }
 document.getElementById('btnHapjang').onclick = doHap;
 document.getElementById('btnBow').onclick = tryBow;
 
 document.getElementById('btnHall').onclick = () => {
-  if (!hall) return; sam = null; resetBody(); if (sit) standUp(); if (tapdori) stopTapdori(); moveTarget = null;
+  if (!hall) return; autoBow = 0; sam = null; resetBody(); if (sit) standUp(); if (tapdori) stopTapdori(); moveTarget = null;
   const [x, z] = L2W(0, hall.interior.iz1 - .5);
   avatar.position.set(x, hall.FY, z); avatar.rotation.y = faceHall(); yaw = behind(); dist = 3.6; pitch = .28; intro = -1;
   toast(`🛕 ${CFG.hall.name} 안으로 들어왔어요`);
 };
-document.getElementById('btnHome').onclick = () => { sam = null; resetBody(); if (sit) standUp(); if (tapdori) stopTapdori(); moveTarget = null; placeAtStart(); intro = -1; toast(`📍 ${REGION.name} 순례 마당으로 돌아왔어요`); };
+document.getElementById("btnHome").onclick = () => { autoBow = 0; sam = null; resetBody(); if (sit) standUp(); if (tapdori) stopTapdori(); moveTarget = null; placeAtStart(); intro = -1; toast(`📍 ${REGION.name} 순례 마당으로 돌아왔어요`); };
 function resetBody() { body.position.y = 0; body.rotation.x = 0; headG.rotation.x = 0; }
 function placeAtStart() { const T = temples[0]; if (T && cur !== T) useTemple(T); avatar.position.set(T ? T.ux * 2 : 0, 0, T ? T.uz * 2 : 0); avatar.rotation.y = faceHall(); yaw = behind(); dist = 6; pitch = .24; }
 // 사찰로 바로 가기: 그 절 일주문 앞 길에 서서 법당 쪽을 바라봄
-function goTemple(T) { dropTool(true); sam = null; pose = null; resetBody(); if (sit) standUp(); if (tapdori) stopTapdori(); moveTarget = null; useTemple(T); const [x, z] = L2W(0, T.YARD.z1 + 2.5); avatar.position.set(x, 0, z); avatar.rotation.y = faceHall(); yaw = behind(); dist = 6; pitch = .24; intro = -1; toast(`🛕 ${T.name}에 왔어요`); }
+function goTemple(T) { dropTool(true); autoBow = 0; sam = null; pose = null; resetBody(); if (sit) standUp(); if (tapdori) stopTapdori(); moveTarget = null; useTemple(T); const [x, z] = L2W(0, T.YARD.z1 + 2.5); avatar.position.set(x, 0, z); avatar.rotation.y = faceHall(); yaw = behind(); dist = 6; pitch = .24; intro = -1; toast(`🛕 ${T.name}에 왔어요`); }
 // 가장 가까운 사찰을 '지금 사찰'로
 function pickCurrent() {
   if (sam || temples.length < 2) return;
@@ -1269,13 +1277,13 @@ function step() {
   let mx = 0, mz = 0, moving = false;
   if (!sam && !sit && pose !== 'bow') {
     if (chore) speed = Math.min(speed, chore.kind === 'rag' ? 1.6 : chore.world ? 1.3 : 2.4); // 비·걸레를 들면 천천히
-    if (il > 0.05) { const c = Math.cos(yaw), s = Math.sin(yaw); mx = ix * c + iz * s; mz = -ix * s + iz * c; moving = true; if (moveTarget) { moveTarget = null; markMove(null); } } // 조이스틱·키로 움직이면 누른 곳 걷기는 그만
+    if (il > 0.05) { const c = Math.cos(yaw), s = Math.sin(yaw); mx = ix * c + iz * s; mz = -ix * s + iz * c; moving = true; if (moveTarget) { moveTarget = null; markMove(null); } autoBow = 0; } // 조이스틱·키로 움직이면 누른 곳 걷기는 그만
     else if (tapdori) { speed = 2.2; const v = tapdoriStep(dt); mx = v[0]; mz = v[1]; moving = true; }
     else if (moveTarget) { // 누른 곳으로: 길(꺾이는 점)을 차례로 따라감
       const M = moveTarget, P = M.pts; let q = P ? P[M.i] : [M.x, 0, M.z], dx = q[0] - avatar.position.x, dz = q[2] - avatar.position.z, d = Math.hypot(dx, dz);
       while (P && M.i < P.length - 1 && d < .45) { M.i++; q = P[M.i]; dx = q[0] - avatar.position.x; dz = q[2] - avatar.position.z; d = Math.hypot(dx, dz); }
       const left = d + (P ? M.rest[M.i] : 0); M.t += dt;
-      if (left < .3 || M.t > (M.max || 25)) { const ok2 = left < .6; moveTarget = null; WT.clear(ok2); }
+      if (left < .3 || M.t > (M.max || 25)) { const ok2 = left < .6; moveTarget = null; WT.clear(ok2); if (autoBow) arriveBow(); }
       else { mx = dx / d; mz = dz / d; moving = true; if (!chore) speed = left > 6 ? (document.body.classList.contains('touch') ? 4 : 5) : 3.4; }
     }
   }
@@ -1284,7 +1292,7 @@ function step() {
       const p = avatar.position, nx = p.x + mx * speed * dt, nz = p.z + mz * speed * dt; let ok = true;
       if (blockedAt(p.x, p.z, feetY) || !blockedAt(nx, nz, feetY)) { p.x = nx; p.z = nz; } else if (!blockedAt(nx, p.z, feetY)) p.x = nx; else if (!blockedAt(p.x, nz, feetY)) p.z = nz; else ok = false; // 이미 물체 안(순간이동 직후)이면 빠져나갈 수 있게
       if (moveTarget) { if (ok) moveTarget.stuck = 0; else if ((moveTarget.stuck += dt) > .35) { // 막히면 그 자리에서 길을 한 번 더 찾고, 그래도 막히면 멈춤
-        const M = moveTarget; if (M.re < 2 && M.pts) { const re = M.re + 1, last = M.pts[M.pts.length - 1]; if (goToW(last[0], last[2], last[1], true)) moveTarget.re = re; else { moveTarget = null; markMove(null); } } else { moveTarget = null; markMove(null); toast('🚧 길이 막혀서 멈췄어요', 1300); } } }
+        const M = moveTarget; if (M.re < 2 && M.pts) { const re = M.re + 1, last = M.pts[M.pts.length - 1]; if (goToW(last[0], last[2], last[1], true)) moveTarget.re = re; else { moveTarget = null; markMove(null); } } else { moveTarget = null; markMove(null); if (autoBow) arriveBow(); else toast('🚧 길이 막혀서 멈췄어요', 1300); } } }
       pushOut(p, 0.42); clampBound(p);
     }
     // 카메라가 걷는 방향 뒤로 천천히 따라 돎 → 왼쪽으로 밀면 왼쪽으로 돌아 걸음 (마우스 시점·1인칭·화면 끌기·뒤로 걷기일 땐 안 함)
@@ -1439,7 +1447,7 @@ function clickMove(e, center = false) {
   }
   if (!hp) { if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -avatar.position.y), _p)) { DBG.tap = 'miss'; return; } hp = _p; }
   if (Math.hypot(hp.x - avatar.position.x, hp.z - avatar.position.z) > 70) { DBG.tap = 'far'; toast('🚶 너무 멀어요 · 조금 가까운 곳을 눌러 주세요', 1500); return; }
-  if (sit) standUp(); if (tapdori) stopTapdori(); intro = -1;
+  if (sit) standUp(); if (tapdori) stopTapdori(); intro = -1; autoBow = 0;
   goToW(hp.x, hp.z, hp.y);
 }
 
@@ -2431,6 +2439,7 @@ if (/[?&]dbg/.test(location.search) || location.hash === '#dbg') window.__t = {
   back(d = 3, p = .2) { intro = -1; yaw = behind(); dist = d; pitch = p; },
   hap(hold) { sam = null; pose = 'hap'; poseT = hold ?? 0; poseHold = hold !== undefined; },
   bow(hold) { sam = null; pose = 'bow'; poseT = hold ?? 0; poseHold = hold !== undefined; },
+  samOn() { return !!sam; },
   sam(t, total) { startSambae(total || 3); if (t !== undefined) { sam.t = t; sam.hold = true; } },
   release() { poseHold = false; if (sam) sam.hold = false; },
   walk(on, run) { keys.KeyW = !!on; keys.ShiftLeft = !!run; },
