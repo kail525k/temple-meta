@@ -1,6 +1,6 @@
 // 순위 (수월): 절 횟수 · 방석에 앉아 있던 시간(좌선) · 화면을 켜고 머문 시간
 // - 기기마다 무작위 기록 번호와 비밀 열쇠를 이 기기에만 보관 (함께 순례할 때 남에게 보이는 번호와 다름)
-// - 쌓인 만큼 1분마다 서버에 보냄 · 서버는 실제로 흐른 시간보다 많이 받지 않음 (켜 둔 만큼만 쌓임)
+// - 쌓인 만큼 5분마다 한 번에 서버에 보냄 · 서버는 실제로 흐른 시간보다 많이 받지 않음 (켜 둔 만큼만 쌓임)
 // - 인증된 스님 기기면 서명을 붙여 보내서 순위에 🪷 금빛으로 표시
 const FN = 'https://tozyoprymcvznkeqmrqp.supabase.co/functions/v1/temple-admin';
 const KEY = 'sb_publishable_7FGPTjvPHWj-oF_EiiSjcg_MI63-mqE';
@@ -53,7 +53,11 @@ export const statsDebug = () => ({ ...acc, sid: ID.sid, err: lastErr });
 export function initStats(o) {
   opts = o; lastTick = performance.now();
   setInterval(tick, 1000);
-  setInterval(() => flushStats(), 60e3);
+  // 5분에 한 번만 보내 표(temple_stats) 고치기를 1/5로 줄임.
+  // 서버는 마지막으로 받은 때부터 흐른 시간만큼만 더하고 한 번에 15분까지만 받으므로 5분 치는 그대로 들어감.
+  // 다만 처음 보내는 기기는 서버가 2분이 흐른 것으로 보고(최대 2분 15초) 자르니, 첫 한 번은 30초에 보내 둠
+  setTimeout(() => flushStats(), 30e3);
+  setInterval(() => flushStats(), 5 * 60e3);
   document.addEventListener('visibilitychange', () => { tick(); if (document.visibilityState === 'hidden') flushStats(true); });
 }
 
@@ -69,8 +73,8 @@ function render() {
   const list = data && data[per] && data[per][met] || [];
   const mine = data && data.me && data.me[per] && data.me[per][met];
   const rows = list.map((r, i) => `<li class="${r.monk ? 'monk' : ''} ${r.me ? 'me' : ''}"><em>${medal(i)}</em><span>${r.monk ? '🪷 ' + esc(r.monk) : esc(r.nick)}</span><b>${val(met, r.v)}</b></li>`).join('');
-  const meLine = !data ? '' : mine && mine.rank ? `나 · <b>${mine.rank}위</b> · ${val(met, mine.v)}` : '아직 기록이 없어요 · 1분쯤 지나면 들어가요';
-  panel.innerHTML = `<b>🏆 순위</b><small>${per === 'today' ? '오늘(밤 12시에 새로 시작)' : '처음부터 모은 기록'} · 1분마다 모여요</small>
+  const meLine = !data ? '' : mine && mine.rank ? `나 · <b>${mine.rank}위</b> · ${val(met, mine.v)}` : '아직 기록이 없어요 · 5분쯤 지나면 들어가요';
+  panel.innerHTML = `<b>🏆 순위</b><small>${per === 'today' ? '오늘(밤 12시에 새로 시작)' : '처음부터 모은 기록'} · 5분마다 모여요</small>
     <div class="rkTabs">${[['today', '오늘'], ['all', '전체']].map(([k, t]) => `<button data-per="${k}" class="${per === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="rkTabs">${MET.map(([k, t]) => `<button data-met="${k}" class="${met === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     ${!data ? `<div class="rkEmpty">${busy ? '순위를 불러오는 중…' : '순위를 불러오지 못했어요 · 잠시 뒤에 다시 열어 주세요'}</div>` : rows ? `<ol>${rows}</ol>` : `<div class="rkEmpty">${per === 'today' ? '오늘은 아직 기록이 없어요 · 첫 번째가 되어 보세요 🙏' : '아직 기록이 없어요'}</div>`}
