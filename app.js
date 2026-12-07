@@ -9,12 +9,12 @@ import { buildItems, buildLantern, buildGate } from './items.js?v=25';
 import { BOARDS, boardKey, boardSign, initBoards, openBoard, isBoardOpen } from './boards.js?v=16';
 import { createWalkTo } from './walkto.js?v=1';
 import { loadStatue } from './statue.js?v=1';
-import { connectTogether, myIdentity, saveNick, offerError } from './together.js?v=3';
+import { connectTogether, myIdentity, saveNick, offerError } from './together.js?v=4';
 import { REGIONS } from './temples.js?v=26';
 import { yardTex, pathTex } from './tex.js?v=5';
 import { loadMonk, myMonk, redeem, forgetMonk, pingMonk, monkRoster, monkBadge, checkBadge, monkLabel, plainNick, monkError } from './monk.js?v=1';
 import { createStore, createSound, createChant, initTodo, initRituals, initSoundPanel } from './features.js?v=11';
-import { initStats, addBow, initRanks, flushStats, statsDebug } from './ranks.js?v=1';
+import { initStats, addBow, initRanks, flushStats, statsDebug } from './ranks.js?v=2';
 import { initMobileClean } from './mobile.js?v=2';
 
 /* ───────── 설정 ───────── */
