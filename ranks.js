@@ -26,9 +26,11 @@ async function call(action, body = {}, keepalive = false) {
 }
 
 /* ── 기록 모으기 ── */
-const acc = { bows: 0, sit: 0, stay: 0 }; // 아직 보내지 않은 기록 (시간은 초)
+const acc = { bows: 0, sit: 0, stay: 0, click: 0 }; // 아직 보내지 않은 기록 (시간은 초)
 let opts = null, sending = false, lastTick = 0, lastErr = '';
 export const addBow = (n = 1) => { acc.bows += n; };
+/* 링크 클릭(보시 · 템플스테이) 같은 가벼운 이벤트 표식: 서버 stat 에 click 로 쌓임 */
+export const addClick = (n = 1) => { acc.click += n; };
 function tick() {
   const now = performance.now(), d = Math.min((now - lastTick) / 1000, 5); lastTick = now;
   if (document.visibilityState !== 'visible') return; // 화면을 켜 둔 동안만
@@ -37,13 +39,13 @@ function tick() {
 }
 export async function flushStats(keepalive = false) {
   if (sending || !opts) return null;
-  const add = { bows: acc.bows, sit: Math.floor(acc.sit), stay: Math.floor(acc.stay) };
-  if (!add.bows && add.stay < 5) return null;
+  const add = { bows: acc.bows, sit: Math.floor(acc.sit), stay: Math.floor(acc.stay), click: acc.click };
+  if (!add.bows && add.stay < 5 && !add.click) return null;
   sending = true;
   try {
     const monk = opts.monkSig ? await opts.monkSig('stat:' + ID.sid).catch(() => null) : null;
     const j = await call('stat', { id: ID.sid, key: ID.skey, nick: opts.getNick(), add, ...(monk ? { monk } : {}) }, keepalive);
-    if (!j.skipped) { acc.bows -= add.bows; acc.sit -= add.sit; acc.stay -= add.stay; } // 서버가 잘라 낸 나머지는 버림
+    if (!j.skipped) { acc.bows -= add.bows; acc.sit -= add.sit; acc.stay -= add.stay; acc.click = Math.max(0, acc.click - (add.click || 0)); } // 서버가 잘라 낸 나머지는 버림
     lastErr = '';
     if (panel && panel.classList.contains('show')) load();
     return j;

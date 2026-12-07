@@ -14,7 +14,7 @@ import { REGIONS } from './temples.js?v=26';
 import { yardTex, pathTex } from './tex.js?v=5';
 import { loadMonk, myMonk, redeem, forgetMonk, pingMonk, monkRoster, monkBadge, checkBadge, monkLabel, plainNick, monkError } from './monk.js?v=1';
 import { createStore, createSound, createChant, initTodo, initRituals, initSoundPanel } from './features.js?v=11';
-import { initStats, addBow, initRanks, flushStats, statsDebug } from './ranks.js?v=1';
+import { initStats, addBow, addClick, initRanks, flushStats, statsDebug } from './ranks.js?v=1';
 import { initMobileClean } from './mobile.js?v=2';
 
 /* ───────── 설정 ───────── */
@@ -34,6 +34,50 @@ const CFG = {
 const DBG = { page: location.origin, three: THREE.REVISION };
 // Claude 아티팩트 안에서는 바깥 연결(브이월드·네이버 거리뷰·함께 순례·제보함)이 막혀 있어 그 기능은 끄고 사이트로 안내
 const OFFLINE = !!window.JEOLLO_ARTIFACT, SITE = 'https://temple-meta.vercel.app/';
+
+/* ───────── 수익화 슬롯 ─────────
+   로딩 화면(#loading) 보시·후원 한 줄과, 지금 계신 사찰의 실제 템플스테이 연결.
+   토스 송금이나 카카오페이 링크가 정해지면 DONATE.url 에 그 주소만 넣으면 돼요.
+   DONATE.url이 비어 있으면('') 보시 줄은 화면에 아예 안 나가요. */
+const DONATE = {
+  label: '보시',       /* 앞에 붙는 작은 이름표 */
+  text: '수월은 오늘도 무료예요. 마음에 드셨다면 계신 사찰에 보시를',
+  cta: '보시 · 후원 안내',
+  /* 여기만 바꾸면 돼요: 예) 'https://toss.me/내아이디' */
+  url: '' + `mailto:kail525k@gmail.com?subject=${encodeURIComponent('[수월] 보시·후원 안내 문의')}&body=${encodeURIComponent('보시·후원 관련 문의드립니다.\n· 서비스: 수월(水月) 전국 사찰 온라인 순례\n· 내용:')}` || '',
+  newTab: false,
+};
+/* 템플스테이: 대한불교조계종 공식 포털(templestay.com). 사찰별 상세는
+   https://www.templestay.com/fe/MI000000000000000019/temple/introView.do?templeId=Jogyesa 처럼 templeId 로 열려요.
+   여기선 안전하게 사찰 이름으로 검색결과를 여는 공식 검색 주소를 써요. */
+function templestaySearchURL(name){
+  return 'https://www.templestay.com/fe/MI000000000000000062/templestay/prgList.do?searchKeyword=' + encodeURIComponent(name || '');
+}
+function openExternal(url, newTab){
+  if (!url) return;
+  if (newTab) window.open(url, '_blank', 'noopener'); else location.href = url;
+}
+function mountDonationLine(){
+  const host = document.querySelector('#loading');
+  if (!host || !DONATE.url) return;
+  const line = document.createElement('button');
+  line.id = 'donateLine'; line.type = 'button';
+  line.innerHTML = `<small>${DONATE.label}</small> ${DONATE.text} <b>${DONATE.cta} ›</b>`;
+  line.onclick = () => { openExternal(DONATE.url, DONATE.newTab); try { addClick(); } catch (e) { } };
+  host.appendChild(line);
+}
+function mountTemplestayLink(){
+  const p = document.querySelector('#title p');
+  if (!p || !p.parentNode) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'templestayRow';
+  const b = document.createElement('button');
+  b.id = 'templestayBtn'; b.type = 'button';
+  b.innerHTML = '🛏 이 사찰 템플스테이 보기 <small>templestay.com</small>';
+  b.onclick = () => { openExternal(templestaySearchURL((cur && cur.name) || CFG.temple.name)); try { addClick(); } catch (e) { } };
+  wrap.appendChild(b);
+  p.parentNode.insertBefore(wrap, p.nextSibling);
+}
 const dbgEl = document.getElementById('dbg');
 function dbg(k, v) { DBG[k] = v; renderDbg(); }
 function renderDbg() { dbgEl.textContent = Object.entries(DBG).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n'); }
@@ -256,6 +300,7 @@ function useTemple(T) {
   const h1 = document.querySelector('#title h1'), p = document.querySelector('#title p');
   if (h1) h1.innerHTML = `${T.name} ${T.hallName} <small>${REGION.name} · ${T.where}</small>`;
   if (p) p.textContent = (T.note ? T.note : `${REGION.name}의 큰 사찰 ${temples.length}곳을 걸어서 돌아볼 수 있어요`) + (ENV.note ? ` · ${ENV.note}` : '');
+  { const tb = document.getElementById('templestayBtn'); if (tb) tb.innerHTML = `🛏 ${T.name} 템플스테이 보기 <small>templestay.com</small>`; } // 지금 사찰 이름이 바뀌면 버튼 글자도
   document.title = `${T.name} · 수월`;
   leavesOf(T); dustOf(T); ensureNpc(T); // 운력: 마당 낙엽 · 법당 마루 먼지 · 비질하는 동자승
   if (myMonk()) try { monkPing(); } catch (e) { } // 스님이 다른 절로 옮기면 '계신 절'도 바로 바뀜
@@ -2370,6 +2415,7 @@ async function startTogether() {
   try { plantTrees(); } catch (e) { dbg('treeError', e.message); }
   enshrineStatues();
   startTogether();
+  try { mountDonationLine(); mountTemplestayLink(); } catch (e) { dbg('monetizationError', e.message); } // 보시 줄 · 템플스테이 연결 (화면은 그대로, 한 줄만)
   useTemple(temples[0]);
   placeAtStart();
   camera.position.set(temples[0].ux * 6, 2.2, temples[0].uz * 6);
