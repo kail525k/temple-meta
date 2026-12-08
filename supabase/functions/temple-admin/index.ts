@@ -67,7 +67,7 @@ async function statReport(b: Record<string, unknown>) {
   if (gap < 20) return { skipped: true };
   const cap = Math.min(gap + 15, 900); // 실제로 흐른 시간만큼만 (한 번에 최대 15분)
   const a = (b.add || {}) as Record<string, unknown>;
-  const stay = Math.min(int(a.stay), cap), sit = Math.min(int(a.sit), stay), bows = Math.min(int(a.bows), Math.ceil(cap / 1.5));
+  const stay = Math.min(int(a.stay), cap), sit = Math.min(int(a.sit), stay), bows = Math.min(int(a.bows), Math.ceil(cap / 1.5)), click = Math.min(int(a.click), 20); // click: 보시·템플스테이 링크 같은 가벼운 이벤트 표식
   let monk_id = row?.monk_id ?? null;
   const mb = b.monk as Record<string, unknown> | undefined; // 인증된 스님 기기의 서명이 맞으면 스님 기록으로 표시
   if (mb && UUID.test(String(mb.id)) && Math.abs(now - Number(mb.t)) < 10 * 60e3) {
@@ -77,12 +77,12 @@ async function statReport(b: Record<string, unknown>) {
   const same = row?.day === day;
   const rec = {
     nick: statNick(b.nick), monk_id, day, last_at: new Date(now).toISOString(),
-    bows: (row?.bows || 0) + bows, sit_sec: (row?.sit_sec || 0) + sit, stay_sec: (row?.stay_sec || 0) + stay,
-    d_bows: (same ? row.d_bows : 0) + bows, d_sit: (same ? row.d_sit : 0) + sit, d_stay: (same ? row.d_stay : 0) + stay,
+    bows: (row?.bows || 0) + bows, sit_sec: (row?.sit_sec || 0) + sit, stay_sec: (row?.stay_sec || 0) + stay, clicks: (row?.clicks || 0) + click,
+    d_bows: (same ? row.d_bows : 0) + bows, d_sit: (same ? row.d_sit : 0) + sit, d_stay: (same ? row.d_stay : 0) + stay, d_clicks: (same ? row.d_clicks : 0) + click,
   };
   const { error } = row ? await SB.from('temple_stats').update(rec).eq('id', id).eq('key_hash', kh) : await SB.from('temple_stats').insert({ id, key_hash: kh, ...rec });
   if (error) throw error;
-  return { ok: true, took: { bows, sit, stay } };
+  return { ok: true, took: { bows, sit, stay, click } };
 }
 const METRIC: Record<string, [string, string]> = { bows: ['bows', 'd_bows'], sit: ['sit_sec', 'd_sit'], stay: ['stay_sec', 'd_stay'] };
 async function ranks(b: Record<string, unknown>) { // 누구나: 오늘·전체 순위 위 10명 (기록 번호는 내보내지 않음) + 내 순위
