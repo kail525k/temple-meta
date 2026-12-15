@@ -16,7 +16,7 @@ import { loadMonk, myMonk, redeem, forgetMonk, pingMonk, monkRoster, monkBadge, 
 import { createStore, createSound, createChant, initTodo, initRituals, initSoundPanel } from './features.js?v=11';
 import { initStats, addBow, initRanks, flushStats, statsDebug } from './ranks.js?v=1';
 import { initMobileClean } from './mobile.js?v=2';
-import { createNewYear } from './newyear.js?v=1';
+import { createNewYear } from './newyear.js?v=2';
 
 /* ───────── 설정 ───────── */
 // hall: 법당(주불전) 실제 좌표. 브이월드 건물 중 이 좌표에 가장 가까운 건물을 법당으로 씀
@@ -1103,6 +1103,14 @@ function tryBow() {
   else { startSambae(); } // 길이 너무 멀거나 막히면 법당 방석으로 바로 모심
 }
 function arriveBow() { const n = autoBow; autoBow = 0; if (n && hall && !sam) startSambae(n); }
+// 새해 소원 순례: 범종각까지 걸어가 당목 줄을 잡음
+let autoBell = false;
+function goBellAuto() {
+  if (!BELL || sam) return; if (sit) standUp(); if (tapdori) stopTapdori(); pose = null; intro = -1;
+  const p = BELL.grp.localToWorld(_bv2.set(0, 0, BELL.Z0 + .3));
+  if (goToW(p.x, p.z, 0, true)) { autoBell = true; toast('🚶 범종각으로 걸어갈게요 · 도착하면 당목 줄을 잡아요', 2400); } else grabBell();
+}
+function arriveBell() { autoBell = false; if (BELL && Math.hypot(avatar.position.x - BELL.x, avatar.position.z - BELL.z) < 6) grabBell(); }
 function doHap() { if (sam) return; if (sit) standUp(); pose = 'hap'; poseT = 0; toast('🙏 마음을 모아 합장했어요'); done('hap'); }
 document.getElementById('btnHapjang').onclick = doHap;
 document.getElementById('btnBow').onclick = tryBow;
@@ -1292,13 +1300,13 @@ function step() {
   let mx = 0, mz = 0, moving = false;
   if (!sam && !sit && pose !== 'bow') {
     if (chore) speed = Math.min(speed, chore.kind === 'rag' ? 1.6 : chore.world ? 1.3 : 2.4); // 비·걸레를 들면 천천히
-    if (il > 0.05) { const c = Math.cos(yaw), s = Math.sin(yaw); mx = ix * c + iz * s; mz = -ix * s + iz * c; moving = true; if (moveTarget) { moveTarget = null; markMove(null); } autoBow = 0; } // 조이스틱·키로 움직이면 누른 곳 걷기는 그만
+    if (il > 0.05) { const c = Math.cos(yaw), s = Math.sin(yaw); mx = ix * c + iz * s; mz = -ix * s + iz * c; moving = true; if (moveTarget) { moveTarget = null; markMove(null); } autoBow = 0; autoBell = false; } // 조이스틱·키로 움직이면 누른 곳 걷기는 그만
     else if (tapdori) { speed = 2.2; const v = tapdoriStep(dt); mx = v[0]; mz = v[1]; moving = true; }
     else if (moveTarget) { // 누른 곳으로: 길(꺾이는 점)을 차례로 따라감
       const M = moveTarget, P = M.pts; let q = P ? P[M.i] : [M.x, 0, M.z], dx = q[0] - avatar.position.x, dz = q[2] - avatar.position.z, d = Math.hypot(dx, dz);
       while (P && M.i < P.length - 1 && d < .45) { M.i++; q = P[M.i]; dx = q[0] - avatar.position.x; dz = q[2] - avatar.position.z; d = Math.hypot(dx, dz); }
       const left = d + (P ? M.rest[M.i] : 0); M.t += dt;
-      if (left < .3 || M.t > (M.max || 25)) { const ok2 = left < .6; moveTarget = null; WT.clear(ok2); if (autoBow) arriveBow(); }
+      if (left < .3 || M.t > (M.max || 25)) { const ok2 = left < .6; moveTarget = null; WT.clear(ok2); if (autoBow) arriveBow(); else if (autoBell) arriveBell(); }
       else { mx = dx / d; mz = dz / d; moving = true; if (!chore) speed = left > 6 ? (document.body.classList.contains('touch') ? 4 : 5) : 3.4; }
     }
   }
@@ -1307,7 +1315,7 @@ function step() {
       const p = avatar.position, nx = p.x + mx * speed * dt, nz = p.z + mz * speed * dt; let ok = true;
       if (blockedAt(p.x, p.z, feetY) || !blockedAt(nx, nz, feetY)) { p.x = nx; p.z = nz; } else if (!blockedAt(nx, p.z, feetY)) p.x = nx; else if (!blockedAt(p.x, nz, feetY)) p.z = nz; else ok = false; // 이미 물체 안(순간이동 직후)이면 빠져나갈 수 있게
       if (moveTarget) { if (ok) moveTarget.stuck = 0; else if ((moveTarget.stuck += dt) > .35) { // 막히면 그 자리에서 길을 한 번 더 찾고, 그래도 막히면 멈춤
-        const M = moveTarget; if (M.re < 2 && M.pts) { const re = M.re + 1, last = M.pts[M.pts.length - 1]; if (goToW(last[0], last[2], last[1], true)) moveTarget.re = re; else { moveTarget = null; markMove(null); } } else { moveTarget = null; markMove(null); if (autoBow) arriveBow(); else toast('🚧 길이 막혀서 멈췄어요', 1300); } } }
+        const M = moveTarget; if (M.re < 2 && M.pts) { const re = M.re + 1, last = M.pts[M.pts.length - 1]; if (goToW(last[0], last[2], last[1], true)) moveTarget.re = re; else { moveTarget = null; markMove(null); } } else { moveTarget = null; markMove(null); if (autoBow) arriveBow(); else if (autoBell) arriveBell(); else toast('🚧 길이 막혀서 멈췄어요', 1300); } } }
       pushOut(p, 0.42); clampBound(p);
     }
     // 카메라가 걷는 방향 뒤로 천천히 따라 돎 → 왼쪽으로 밀면 왼쪽으로 돌아 걸음 (마우스 시점·1인칭·화면 끌기·뒤로 걷기일 땐 안 함)
@@ -1463,7 +1471,7 @@ function clickMove(e, center = false) {
   }
   if (!hp) { if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -avatar.position.y), _p)) { DBG.tap = 'miss'; return; } hp = _p; }
   if (Math.hypot(hp.x - avatar.position.x, hp.z - avatar.position.z) > 70) { DBG.tap = 'far'; toast('🚶 너무 멀어요 · 조금 가까운 곳을 눌러 주세요', 1500); return; }
-  if (sit) standUp(); if (tapdori) stopTapdori(); intro = -1; autoBow = 0;
+  if (sit) standUp(); if (tapdori) stopTapdori(); intro = -1; autoBow = 0; autoBell = false;
   goToW(hp.x, hp.z, hp.y);
 }
 
@@ -1660,6 +1668,7 @@ function ringBell(k) { // k: 0~1 친 세기
   bellFx(k); if (NET) NET.emit('bell', { k: Math.round(k * 100) / 100 });
   try { if (document.body.classList.contains('touch') && navigator.vibrate) navigator.vibrate(k > .6 ? [40, 50, 25] : 25); } catch (e) {}
   const n = store.count('bell'); toast(k > .65 ? `🔔 데에엥— 크게 울렸어요 · 오늘 ${n}번` : `🔔 범종을 울렸어요 · 오늘 ${n}번`, 2400); done('bell');
+  if (NY && NY.active) NY.onBell().then(r => { if (!r) return; toast(r.counted ? `🔔 오늘의 타종을 올렸어요 · 전국 누적 ${r.total.toLocaleString()}번 · 12/31 자정엔 다 함께 108번!` : `🔔 연습 타종이에요 · 오늘의 타종은 이미 올렸어요 (전국 누적 ${r.total.toLocaleString()}번)`, 3400); });
 }
 function onBellEvent(p) { // 다른 분이 범종을 울림: 멀리 있을수록 작게 들림
   if (!BELL) return; const d = Math.hypot(avatar.position.x - BELL.x, avatar.position.z - BELL.z), k = Math.max(0, Math.min(1, +p.k || 0));
@@ -2418,7 +2427,7 @@ async function startTogether() {
   setTimeout(() => toast('🙏 수월하세요 · 오늘 하루도 수월하시길 바라요', 3200), 900); // 수월의 인사
   initStats({ getNick: () => ME.nick, isSitting: () => !!sit, monkSig: c => monkBadge(c) }); initRanks(); // 🏆 순위: 절 · 좌선 · 머문 시간
   initMobileClean(); // 휴대폰: 버튼은 메뉴(☰)·기도(🙏)로 모으고 화면을 넓게
-  try { NY = createNewYear({ me: ME, regionName: REGION.name, toast, goBow: () => { if (!sam) tryBow(); }, net: () => NET, snapshot: nyShot }); NY.track('visit'); } catch (e) { dbg('nyError', e.message); }
+  try { NY = createNewYear({ me: ME, region: REGION.id, regionName: REGION.name, toast, goBow: () => { if (!sam) tryBow(); }, goBell: goBellAuto, hasBell: () => !!BELL, busy: () => !!(sam || bellHold || rituals.open), people: () => peers.size + 1, bellFx: k => { if (BELL) bellFx(k, .8, .4); }, net: () => NET, snapshot: nyShot }); NY.track('visit'); } catch (e) { dbg('nyError', e.message); }
   if (document.body.classList.contains('touch') && !store.d.joyTip) setTimeout(() => { store.d.joyTip = 1; store.save(); toast('👈 아래 동그라미를 밀면 걷고, 땅을 톡 누르면 그곳으로 가요', 4200); }, 4800);
   { let tq = QS.get('t'); if (!tq && OFFLINE) { try { tq = sessionStorage.getItem('jeollo.t'); sessionStorage.removeItem('jeollo.t'); } catch (e) { } } const T = tq && temples.find(t => t.name === tq); if (T) { goTemple(T); intro = -1; } } // 다른 지역 창에서 '○○사 가기'로 왔으면 그 절 앞으로
   const nyHall = NY && NY.startAtHall && !QS.get('t'); if (nyHall) placeAtHallFront(); // 새해 소원 순례: 법당 앞에서 바로 시작

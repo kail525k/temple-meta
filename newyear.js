@@ -35,6 +35,7 @@ export function createNewYear(A) {
   const q = new URLSearchParams(location.search);
   const preview = q.get('ny') === '1' || /-git-|localhost|127\.0\.0\.1/.test(location.hostname);
   let skew = 0; const now = () => Date.now() + skew; // 서버 시계와의 차이
+  const fake = preview && q.get('nyt') ? Date.parse(q.get('nyt') + '+09:00') - Date.now() : null; if (fake !== null && !isNaN(fake)) skew = fake; // 미리보기 시험용: ?nyt=2026-12-31T23:59:30
   const active = () => preview || (now() >= START && now() < END);
   const src = source();
   const S = { wishers: 0, wishes: 0, bells: 0, bells_today: 0, rang_today: false };
@@ -44,7 +45,7 @@ export function createNewYear(A) {
 
   const track = (ev, n = 1) => { if (active()) rpc('temple_ny_track', { p_client: A.me.id, p_ev: ev, p_src: src, p_n: n }).catch(() => { }); };
   async function refresh() {
-    try { const s = await rpc('temple_ny_stats', { p_client: A.me.id }); if (s) { Object.assign(S, s); skew = Date.parse(s.now) - Date.now(); } } catch (e) { }
+    try { const s = await rpc('temple_ny_stats', { p_client: A.me.id }); if (s) { Object.assign(S, s); if (fake === null || isNaN(fake)) skew = Date.parse(s.now) - Date.now(); } } catch (e) { }
     render();
   }
 
@@ -55,7 +56,8 @@ export function createNewYear(A) {
   const list = document.createElement('div'); list.id = 'nyList'; list.className = 'card';
   const card = document.createElement('div'); card.id = 'nyCard';
   card.innerHTML = `<div class="box card"><header><b>🪷 올해 나의 소원 카드</b><button id="nyCardX">닫기</button></header><img id="nyCardImg" alt="올해 나의 소원 카드"><div class="btns"><button id="nyShare" class="main">📤 공유하기</button><button id="nySave">💾 저장</button><button id="nyThreads">🧵 스레드</button><button id="nyCopy">🔗 링크 복사</button></div><small>인스타 스토리는 저장한 그림을 올려 주세요 · 링크는 바이브 차트 수월 카드로 열려요</small></div>`;
-  document.body.append(bar, cta, list, card);
+  const eve = document.createElement('div'); eve.id = 'nyEve'; eve.innerHTML = '<b id="nyEveT"></b><span id="nyEveS"></span>';
+  document.body.append(bar, cta, list, card, eve);
   const $ = id => document.getElementById(id);
 
   function clock() {
@@ -69,12 +71,15 @@ export function createNewYear(A) {
     $('nyClock').textContent = clock();
     // 숫자가 작을 땐 사회적 증거가 오히려 역효과라 30명부터 보여 줌 (부풀리지 않음)
     $('nyCount').textContent = S.wishers >= 30 ? `🏮 지금까지 ${S.wishers.toLocaleString()}명이 소원을 빌었어요` : my.length ? `🏮 내 소원 ${my.length}개가 걸려 있어요` : '🏮 올해 첫 소원을 걸어 보세요';
-    cta.classList.toggle('show', !my.length && !list.classList.contains('show') && !card.classList.contains('show'));
+    const free = !list.classList.contains('show') && !card.classList.contains('show') && !A.busy();
+    const mode = !my.length ? 'wish' : !S.rang_today && A.hasBell() ? 'bell' : null; cta.dataset.mode = mode || '';
+    cta.innerHTML = mode === 'bell' ? '🔔 범종각에서 오늘의 타종 하기' : '🙇 법당에 들어가 절하고 소원 빌기';
+    cta.classList.toggle('show', !!mode && free && !(now() >= EVE0 && now() < EVE1));
   }
   tickT = setInterval(() => { if (active()) $('nyClock').textContent = clock(); }, 1000);
   setInterval(refresh, 60e3);
 
-  cta.onclick = () => { cta.classList.remove('show'); pendingWish = true; track('cta'); A.goBow(); };
+  cta.onclick = () => { cta.classList.remove('show'); track('cta'); if (cta.dataset.mode === 'bell') A.goBell(); else { pendingWish = true; A.goBow(); } };
   $('nyListBtn').onclick = () => { list.classList.contains('show') ? list.classList.remove('show') : openList(); render(); };
 
   // ── 소원 목록 + 신고 ──
@@ -82,7 +87,7 @@ export function createNewYear(A) {
   function drawList() {
     const reported = LS.get('suwol.ny.rep', []);
     const items = rows.filter(r => r.kind === 'newyear').slice(0, 60);
-    list.innerHTML = `<header><b>🏮 ${esc(A.regionName)} 새해 소원</b><small>${S.wishers >= 30 ? `전국 ${S.wishers.toLocaleString()}명` : '같은 권역 순례자'}의 소원이에요</small><button id="nyListX">닫기</button></header>
+    list.innerHTML = `<header><b>🏮 ${esc(A.regionName)} 새해 소원</b><small>${S.wishers >= 30 ? `전국 ${S.wishers.toLocaleString()}명` : '같은 권역 순례자'}의 소원이에요${S.bells ? ` · 🔔 누적 타종 ${S.bells.toLocaleString()}번` : ''}</small><button id="nyListX">닫기</button></header>
       ${my.length ? `<button id="nyMine" class="mine">🪷 내 소원 카드 다시 보기</button>` : ''}
       <ul>${items.length ? items.map(r => `<li><p>${esc(r.body)}</p><span>${esc(r.nick || '순례자')} · ${esc(r.temple || '')} · ${ago(r.created_at)}</span>${reported.includes(r.id) ? '<em>신고함</em>' : `<button data-id="${r.id}" title="부적절한 소원 신고">🚩</button>`}</li>`).join('') : '<li class="empty">아직 이 권역에 걸린 소원이 없어요 · 첫 소원을 걸어 보세요</li>'}</ul>`;
     $('nyListX').onclick = () => { list.classList.remove('show'); render(); };
@@ -161,8 +166,31 @@ export function createNewYear(A) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushStay(); else seenAt = Date.now(); });
   addEventListener('pagehide', flushStay);
 
+  // ── 제야의 타종: 12/31 23:50 다 같이 카운트다운 → 자정부터 1.7초마다 한 번씩 108번 (모두 서버 시계 기준이라 같은 순간에 울림) ──
+  const GAP = 1.7; let lastStrike = -1;
+  setInterval(() => {
+    if (!active()) return; const t = now(), on = t >= EVE0 && t < EVE1; document.body.classList.toggle('nyEve', on); if (!on) return;
+    const T = $('nyEveT'), Sx = $('nyEveS');
+    if (t < MIDNIGHT) {
+      const sec = Math.ceil((MIDNIGHT - t) / 1000);
+      if (sec <= 10) { T.textContent = sec; T.className = 'big'; Sx.textContent = '다 함께 · 새해까지'; }
+      else { T.textContent = `${pad(Math.floor(sec / 60))}:${pad(sec % 60)}`; T.className = ''; Sx.textContent = `🔔 제야의 종 · 자정에 108번 울려요 · 지금 이 권역 ${A.people()}명 함께`; }
+      cta.classList.remove('show'); return;
+    }
+    const k = Math.floor((t - MIDNIGHT) / 1000 / GAP);
+    if (k < 108) {
+      if (k !== lastStrike) { lastStrike = k; A.bellFx(k % 12 === 0 ? 1 : .75); }
+      T.textContent = `${k + 1} / 108`; T.className = 'mid'; Sx.textContent = k < 3 ? '🎉 2027년 새해가 밝았어요 · 제야의 종이 울려요' : '🔔 제야의 종 · 번뇌를 하나씩 내려놓아요';
+    } else { T.textContent = '🎉 새해 복 많이 받으세요'; T.className = 'mid'; Sx.textContent = '올해도 수월하세요 🪷 · 1/4까지 새해 소원 순례'; }
+  }, 200);
+
   render(); refresh();
   return {
+    // 범종을 쳤을 때: 하루 한 번은 누적 타종으로, 나머지는 연습
+    async onBell() {
+      if (!active()) return null;
+      try { const r = await rpc('temple_bell_strike', { p_client: A.me.id, p_region: A.region }); if (r) { S.bells = r.total; S.bells_today = r.today; if (r.counted) { S.rang_today = true; track('bell'); } render(); } return r; } catch (e) { return null; }
+    },
     get active() { return active(); }, now, src, S, refresh, track, render,
     // 첫 10초: 바이브 차트에서 왔거나 행사 중 처음 온 사람은 법당 앞에서 시작
     get startAtHall() { return active() && (src === 'vibe' || firstVisit || q.get('ny') === '1'); },

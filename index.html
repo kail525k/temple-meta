@@ -253,6 +253,11 @@
   #nyCard .btns button{border:0;border-radius:10px;padding:10px 2px;background:#f6efe0;font:700 12.5px/1.2 inherit;font-family:inherit;color:var(--ink);cursor:pointer}
   #nyCard .btns .main{background:var(--accent);color:#fff}
   #nyCard small{font-size:11px;color:#8a7a62;text-align:center}
+  #nyEve{display:none}
+  body.nyEve #nyEve{display:flex;flex-direction:column;align-items:center;position:fixed;z-index:7;left:50%;top:84px;transform:translateX(-50%);pointer-events:none;text-align:center;color:#fff6dc;text-shadow:0 2px 14px rgba(0,0,0,.65),0 0 2px rgba(0,0,0,.6)}
+  #nyEve b{font:900 64px/1 "Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em}#nyEve b.big{font-size:150px;color:#ffd77a}#nyEve b.mid{font-size:46px;color:#ffe3a0}
+  #nyEve span{margin-top:8px;font-size:15px;font-weight:700;background:rgba(20,16,30,.45);border-radius:99px;padding:6px 14px}
+  body.touch.nyEve #nyEve{top:calc(var(--st) + 130px);width:calc(100vw - 24px)}body.touch #nyEve b{font-size:46px}body.touch #nyEve b.big{font-size:110px}body.touch #nyEve b.mid{font-size:30px}body.touch #nyEve span{font-size:12.5px}
   #wishNick{display:none}#wishModal.ny #wishNick{display:block}
   #wishModal.ny .nyNote{display:block}#wishModal .nyNote{display:none;font-size:11.5px;color:#8a7a62;margin-top:6px}
   @media (max-width:1100px){body.ny #nyBar{min-width:0;max-width:calc(100vw - 600px)}#nyBar .l1 span{display:none}}
@@ -344,7 +349,7 @@
   </div>
 </div>
 
-<script type="module" src="./app.js?v=112"></script>
+<script type="module" src="./app.js?v=113"></script>
 <script src="https://welev-hub.vercel.app/widget.js" data-space="suwol" data-pos="left-middle" defer></script>
 </body>
 </html>
