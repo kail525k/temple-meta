@@ -129,6 +129,7 @@
   #wishModal.show,#mapModal.show{display:flex}
   #wishModal .box{width:min(380px,100%);padding:16px}#wishModal b{font-size:16px}#wishModal small{display:block;color:#8a7a62;font-size:12px;margin:3px 0 10px}
   #wishColors{display:flex;gap:8px;margin-bottom:10px}#wishColors button{width:34px;height:34px;border-radius:50%;border:2px solid rgba(0,0,0,.08);cursor:pointer}#wishColors button.on{outline:3px solid var(--accent);outline-offset:2px}
+  #wishNick{width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:13.5px;font-family:inherit;background:#fffdf8;margin-bottom:6px;box-sizing:border-box}
   #wishText{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:15px;font-family:inherit;background:#fffdf8}
   #wishModal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}#wishModal .row button{border:0;border-radius:99px;padding:9px 16px;font-weight:700;cursor:pointer;font-family:inherit}
   #wishHang{background:var(--accent);color:#fff}#wishCancel{background:#efe6d4}
@@ -223,6 +224,47 @@
   body.clean #ctxBar .ctxRow .main,body.clean #ctxBar .ctxRow button:first-child{max-width:calc(100vw - 92px)}
   body.clean #bowPrompt{bottom:calc(var(--sb) + 146px)}
   @media (max-height:560px){body.clean #btnMenu{top:var(--st);right:102px}body.clean #prayTray.show{flex-direction:row-reverse;right:76px;bottom:calc(var(--sb) + 86px)}body.clean #ctxBar,body.clean #bowPrompt{bottom:calc(var(--sb) + 136px)}body.clean .panel.show{max-height:78vh}}
+
+  /* 새해 소원 순례 */
+  #nyBar,#nyCta,#nyList,#nyCard{display:none}
+  body.ny #nyBar{display:flex;position:fixed;z-index:6;top:14px;left:50%;transform:translateX(-50%);align-items:center;gap:12px;padding:8px 8px 8px 16px;max-width:min(560px,calc(100vw - 760px));min-width:430px}
+  #nyBar .l1{font-size:14px;white-space:nowrap}#nyBar .l1 span{margin:0 5px;color:#b9a888}#nyBar .l1 b{color:var(--accent)}
+  #nyBar .l2{display:flex;gap:10px;font-size:12px;color:#6d5f4b;margin-top:2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #nyBar .tx{display:flex;flex-direction:column;flex:1;min-width:0}#nyBar .l1,#nyBar .l2{overflow:hidden;text-overflow:ellipsis}
+  #nyBar #nyListBtn{flex:none;border:0;border-radius:99px;background:#f6efe0;padding:8px 12px;font:700 12.5px/1 inherit;font-family:inherit;color:var(--ink);cursor:pointer}
+  #nyCta.show{display:block;position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:118px;border:0;border-radius:99px;padding:15px 26px;font:800 16.5px/1.2 inherit;font-family:inherit;color:#fff;background:linear-gradient(180deg,#b5452f,#8f3223);box-shadow:0 8px 26px rgba(120,40,20,.38);cursor:pointer;white-space:nowrap;animation:nyPulse 2.2s ease-in-out infinite}
+  @keyframes nyPulse{0%,100%{box-shadow:0 8px 26px rgba(120,40,20,.38)}50%{box-shadow:0 8px 34px rgba(220,120,40,.7)}}
+  #nyList.show{display:flex;flex-direction:column;position:fixed;z-index:31;top:76px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 20px));max-height:min(70vh,620px);padding:12px 12px 8px}
+  #nyList header{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;margin-bottom:8px}#nyList header b{font-size:15px}#nyList header small{grid-row:2;font-size:11.5px;color:#8a7a62}
+  #nyList header button,#nyCard header button{grid-row:1/3;grid-column:2;border:0;border-radius:99px;padding:7px 12px;background:#efe6d4;font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer}
+  #nyList .mine{border:0;border-radius:10px;padding:9px;margin-bottom:8px;background:#fbeed2;font:700 13px/1 inherit;font-family:inherit;color:var(--accent);cursor:pointer}
+  #nyList ul{list-style:none;margin:0;padding:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #nyList li{position:relative;background:#fffaf0;border:1px solid var(--line);border-radius:10px;padding:8px 26px 7px 9px;min-width:0}
+  #nyList li p{margin:0 0 3px;font-size:13px;font-weight:700;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+  #nyList li span{display:block;font-size:10.5px;color:#9a8b72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #nyList li button{position:absolute;right:3px;top:4px;border:0;background:none;font-size:12px;cursor:pointer;opacity:.55;padding:3px}#nyList li button:hover{opacity:1}
+  #nyList li em{position:absolute;right:6px;top:7px;font-style:normal;font-size:10px;color:#b9a888}
+  #nyList li.empty{grid-column:1/3;text-align:center;color:#8a7a62;font-size:13px;padding:16px}
+  #nyCard.show{display:flex;position:fixed;inset:0;z-index:33;background:rgba(10,15,30,.6);align-items:center;justify-content:center;padding:12px}
+  #nyCard .box{width:min(420px,100%);padding:12px;display:flex;flex-direction:column;gap:8px;max-height:100%}
+  #nyCard header{display:grid;grid-template-columns:1fr auto;align-items:center}#nyCard header b{font-size:15px}
+  #nyCard img{width:100%;aspect-ratio:4/5;object-fit:contain;border-radius:10px;background:#0d1d3a;min-height:0;flex:1 1 auto}
+  #nyCard .btns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  #nyCard .btns button{border:0;border-radius:10px;padding:10px 2px;background:#f6efe0;font:700 12.5px/1.2 inherit;font-family:inherit;color:var(--ink);cursor:pointer}
+  #nyCard .btns .main{background:var(--accent);color:#fff}
+  #nyCard small{font-size:11px;color:#8a7a62;text-align:center}
+  #wishNick{display:none}#wishModal.ny #wishNick{display:block}
+  #wishModal.ny .nyNote{display:block}#wishModal .nyNote{display:none;font-size:11.5px;color:#8a7a62;margin-top:6px}
+  @media (max-width:1100px){body.ny #nyBar{min-width:0;max-width:calc(100vw - 600px)}#nyBar .l1 span{display:none}}
+  #nyBar .l1 i{font-style:normal}body.touch #nyBar .l1 i{display:none}
+  body.touch.ny #nyBar{top:calc(var(--st) + 52px);left:10px;right:98px;transform:none;min-width:0;max-width:none;padding:6px 6px 6px 11px;gap:6px;border-radius:12px}
+  body.touch #nyBar .l1{font-size:12.5px}body.touch #nyBar .l2{flex-direction:column;gap:1px;font-size:11px}
+  body.touch #nyBar #nyListBtn{padding:7px 9px;font-size:11.5px}
+  body.touch #nyCta.show{bottom:calc(var(--sb) + 200px);font-size:15px;padding:14px 20px}
+  body.touch.ny #toast{top:calc(var(--st) + 124px)}
+  body.touch #nyList.show{top:auto;bottom:0;transform:none;left:0;width:auto;right:0;border-radius:18px 18px 0 0;max-height:68vh;padding-bottom:calc(var(--sb) + 10px)}
+  body.touch #nyList ul{grid-template-columns:1fr}
+  body.touch #nyCard .btns{grid-template-columns:1fr 1fr}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -266,7 +308,9 @@
 <div id="wishModal"><div class="box card">
   <b id="wishTitle">🏮 소원 연등 걸기</b><small id="wishSub">순례 마당 소원 연등대에 걸려요 · 지금은 이 기기에서만 보여요</small>
   <div id="wishColors"></div>
+  <input id="wishNick" maxlength="12" placeholder="닉네임 (12자까지)">
   <input id="wishText" maxlength="40" placeholder="소원 한 문장 (40자까지)">
+  <small class="nyNote">전화번호·실명·링크·거친 말은 걸 수 없어요 · 부적절한 소원은 신고되면 내려가요</small>
   <div class="row"><button id="wishCancel">취소</button><button id="wishHang">연등 걸기</button></div>
 </div></div>
 <div id="mapModal"><div class="box card">
@@ -300,7 +344,7 @@
   </div>
 </div>
 
-<script type="module" src="./app.js?v=111"></script>
+<script type="module" src="./app.js?v=112"></script>
 <script src="https://welev-hub.vercel.app/widget.js" data-space="suwol" data-pos="left-middle" defer></script>
 </body>
 </html>

@@ -16,6 +16,7 @@ import { loadMonk, myMonk, redeem, forgetMonk, pingMonk, monkRoster, monkBadge, 
 import { createStore, createSound, createChant, initTodo, initRituals, initSoundPanel } from './features.js?v=11';
 import { initStats, addBow, initRanks, flushStats, statsDebug } from './ranks.js?v=1';
 import { initMobileClean } from './mobile.js?v=2';
+import { createNewYear } from './newyear.js?v=1';
 
 /* ───────── 설정 ───────── */
 // hall: 법당(주불전) 실제 좌표. 브이월드 건물 중 이 좌표에 가장 가까운 건물을 법당으로 씀
@@ -1113,6 +1114,20 @@ document.getElementById('btnHall').onclick = () => {
   toast(`🛕 ${CFG.hall.name} 안으로 들어왔어요`);
 };
 document.getElementById("btnHome").onclick = () => { autoBow = 0; sam = null; resetBody(); if (sit) standUp(); if (tapdori) stopTapdori(); moveTarget = null; placeAtStart(); intro = -1; toast(`📍 ${REGION.name} 순례 마당으로 돌아왔어요`); };
+// 새해 소원 순례: 법당 앞 마당에 법당을 바라보고 섬
+function placeAtHallFront() {
+  if (!hall) return; const [x, z] = L2W(2.3, hall.interior.iz1 + 3.6), [dx, dz] = L2W(0, hall.interior.iz1); // 석등을 비켜 조금 옆에서, 법당 문을 비스듬히 바라봄
+  avatar.position.set(x, 0, z); avatar.rotation.y = Math.atan2(dx - x, dz - z); yaw = avatar.rotation.y + Math.PI; dist = 4.6; pitch = .16; intro = -1;
+}
+// 소원 카드 사진: 아기 스님을 비스듬히 뒤에서, 법당(부처님) 쪽을 함께 담음
+function nyShot() {
+  try { const a = avatar.rotation.y + Math.PI - .55, d = 3.9, x = avatar.position.x + Math.sin(a) * d, z = avatar.position.z + Math.cos(a) * d, f0 = camera.fov, a0 = camera.aspect, w = renderer.domElement.width, h = renderer.domElement.height;
+    const fx = avatar.position.x + Math.sin(avatar.rotation.y) * 2.6, fz = avatar.position.z + Math.cos(avatar.rotation.y) * 2.6;
+    const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(1080, 830, false); camera.aspect = 1080 / 830; // 카드 사진 칸 비율 그대로 (휴대폰 세로 화면에서도 아기 스님이 잘리지 않게)
+    camera.position.set(x, avatar.position.y + 1.7, z); camera.fov = 56; camera.updateProjectionMatrix(); camera.lookAt(fx, avatar.position.y + 1.05, fz);
+    renderer.render(scene, camera); const u = renderer.domElement.toDataURL('image/jpeg', .9);
+    renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); camera.fov = f0; camera.aspect = a0; camera.updateProjectionMatrix(); void w; void h; return u; } catch (e) { return null; }
+}
 function resetBody() { body.position.y = 0; body.rotation.x = 0; headG.rotation.x = 0; }
 function placeAtStart() { const T = temples[0]; if (T && cur !== T) useTemple(T); avatar.position.set(T ? T.ux * 2 : 0, 0, T ? T.uz * 2 : 0); avatar.rotation.y = faceHall(); yaw = behind(); dist = 6; pitch = .24; }
 // 사찰로 바로 가기: 그 절 일주문 앞 길에 서서 법당 쪽을 바라봄
@@ -1334,6 +1349,7 @@ function step() {
     if (n >= sam.total) {
       const tot = sam.total; sam = null; resetBody(); bowCount++; done('sambae'); bell(.32); pose = 'hap'; poseT = 1.75; // 합장을 천천히 풀며 마무리
       if (tot === 108) { addDays108(); toast('📿 108배를 모두 마쳤어요. 정말 애쓰셨어요 🙏', 4200); } else toast('🙏 삼배를 올렸어요. 마음이 한결 편안해지길 바라요', 3600);
+      if (NY && NY.shouldAskWish(tot)) setTimeout(() => { if (!sam) openWish('newyear'); }, 1700); // 새해 소원 순례: 절을 마치면 소원지
     } else if (real) {
       sam.P = prostAt(t); hap = sam.P.hap;
       if (t > BOW_TOUCH && sam.rung !== n) { sam.rung = n; addBow(1); bell(.18); toast(sam.total === 108 ? `📿 ${n + 1} / 108` : `🙇 ${n + 1}배`, 1200); }
@@ -1768,7 +1784,16 @@ const wishModal = document.getElementById('wishModal');
 let wishColor = WISH_COLORS[0];
 let wishMode = 'lantern';
 function openWish(mode = 'lantern') {
-  wishMode = mode; const tile = mode === 'tile', T = tile ? null : templeHere(), inp = document.getElementById('wishText');
+  wishMode = mode; wishModal.classList.toggle('ny', mode === 'newyear');
+  if (mode === 'newyear') { const inp = document.getElementById('wishText'), nk = document.getElementById('wishNick');
+    document.getElementById('wishTitle').textContent = '🪷 새해 소원 달기';
+    document.getElementById('wishSub').textContent = `${cur ? cur.name : '법당'} 앞 연등 줄에 걸려 같은 권역 순례자 모두에게 보여요`;
+    document.getElementById('wishHang').textContent = '소원 걸기'; inp.maxLength = 40; inp.placeholder = '올해 이루고 싶은 소원 한 문장 (40자까지)';
+    nk.value = plainNick ? plainNick(ME.nick) : ME.nick;
+    const box = document.getElementById('wishColors'); box.innerHTML = ''; box.style.display = 'flex';
+    WISH_COLORS.forEach(c => { const b = document.createElement('button'); b.style.background = c; b.className = c === wishColor ? 'on' : ''; b.onclick = () => { wishColor = c; [...box.children].forEach(x => x.className = ''); b.className = 'on'; }; box.appendChild(b); });
+    inp.value = ''; wishModal.classList.add('show'); setTimeout(() => inp.focus(), 50); return; }
+  const tile = mode === 'tile', T = tile ? null : templeHere(), inp = document.getElementById('wishText');
   document.getElementById('wishTitle').textContent = tile ? '✍️ 기와 올리기' : '🏮 연등 달기';
   document.getElementById('wishSub').textContent = (tile ? '기와 한 장에 이름과 소원을 적어 순례 마당 기와 불사 자리에 올려요' : T ? `${T.name} 마당 연등 줄에 이름표를 달아 걸려요` : '순례 마당 소원 연등대에 걸려요 · 절 마당 안에서 누르면 그 절 연등 줄에 달려요') + (NET && onlineOffers ? ' · 함께 접속한 모든 분께 보여요 (전화번호·주소는 적지 마세요)' : ' · 지금은 이 기기에서만 보여요');
   document.getElementById('wishHang').textContent = tile ? '기와 올리기' : '연등 달기';
@@ -1786,8 +1811,9 @@ function goTile() {
 document.getElementById('wishCancel').onclick = () => wishModal.classList.remove('show');
 document.getElementById('wishHang').onclick = async () => {
   const t = document.getElementById('wishText').value.trim(); if (!t) { toast(wishMode === 'tile' ? '기와에 적을 이름이나 소원을 써 주세요' : '소원을 한 문장 적어 주세요'); return; }
-  const T = wishMode === 'tile' ? null : templeHere();
-  const kind = wishMode === 'tile' ? 'tile' : T ? 'lantern' : 'rack', body = t.slice(0, kind === 'tile' ? 24 : 40);
+  const ny = wishMode === 'newyear', T = wishMode === 'tile' ? null : ny ? cur : templeHere();
+  const kind = ny ? 'newyear' : wishMode === 'tile' ? 'tile' : T ? 'lantern' : 'rack', body = t.slice(0, kind === 'tile' ? 24 : 40);
+  if (ny) { const nk = document.getElementById('wishNick').value.trim().replace(/\s+/g, ' ').slice(0, 12); if (nk && nk !== plainNick(ME.nick)) { ME.nick = nk; saveNick(nk); if (NET) NET.retrack(); } }
   const btn = document.getElementById('wishHang'); btn.disabled = true;
   let row = null, localOnly = false;
   if (NET && onlineOffers) {
@@ -1796,9 +1822,10 @@ document.getElementById('wishHang').onclick = async () => {
   } else localOnly = true;
   btn.disabled = false; wishModal.classList.remove('show'); sound.chime();
   const w = { c: wishColor, t: body, at: Date.now() };
-  if (localOnly) { const L = kind === 'tile' ? store.tiles(REGION.id) : kind === 'lantern' ? store.tlan(T.name) : store.wishes(REGION.id); L.push(w); if (L.length > 30) L.shift(); store.save(); }
+  if (localOnly) { const L = kind === 'tile' ? store.tiles(REGION.id) : (kind === 'lantern' || kind === 'newyear') ? store.tlan(T.name) : store.wishes(REGION.id); L.push(w); if (L.length > 30) L.shift(); store.save(); }
   const tail = localOnly ? ' (연결이 불안정해 이 기기에만 저장했어요)' : '';
   if (kind === 'tile') { goTile(); hangTile(w); setTileCount((TILE ? TILE.count : 0) + 1); done('giwa'); toast(`✍️ 기와 불사 자리에 기와를 올렸어요 · 지금까지 ${TILE ? TILE.count : 1}장` + tail, 3200); return; }
+  if (kind === 'newyear') { if (row) NY && NY.onRow(row); hangTempleLantern(T, w); done('wish'); toast(`🪷 ${T.name} 법당 앞 연등 줄에 새해 소원을 걸었어요` + tail, 3200); if (NY) NY.onWished({ body, temple: T.name, nick: plainNick(ME.nick) }); return; }
   if (kind === 'lantern') { hangTempleLantern(T, w); done('wish'); toast(`🏮 ${T.name} 마당 연등 줄에 연등을 달았어요` + tail, 3200); return; }
   hangWish(w); done('wish'); toast('🏮 순례 마당 소원 연등대에 연등을 걸었어요' + tail, 3200);
   if (RACK) { avatar.position.set(RACK.stand[0], 0, RACK.stand[1]); avatar.rotation.y = Math.atan2(RACK.x - RACK.stand[0], RACK.z - RACK.stand[1]); yaw = avatar.rotation.y + Math.PI; dist = 5; pitch = .2; }
@@ -2141,7 +2168,7 @@ regionModal.addEventListener('pointerdown', e => { if (e.target === regionModal)
 
 /* ───────── 함께 순례하기: 같은 권역 접속자 보이기 · 기와·연등 함께 보기 ───────── */
 const ME = myIdentity();
-let NET = null, onlineOffers = false;
+let NET = null, onlineOffers = false, NY = null;
 const seenOffer = new Set(), peers = new Map();
 const peopleBtn = document.getElementById('btnPeople'), peoplePanel = document.getElementById('peoplePanel');
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2329,11 +2356,12 @@ function hangOffer(r, fresh) {
 }
 function applyOffers(rows) {
   const pick = (f, n) => rows.filter(f).slice(0, n).reverse();
-  const list = [...pick(r => r.kind === 'tile', 24), ...pick(r => r.kind === 'rack', 16), ...temples.flatMap(T => pick(r => r.kind === 'lantern' && r.temple === T.name, 30))];
+  const list = [...pick(r => r.kind === 'tile', 24), ...pick(r => r.kind === 'rack', 16), ...temples.flatMap(T => pick(r => r.kind === 'lantern' && r.temple === T.name, 30)), ...temples.flatMap(T => pick(r => r.kind === 'newyear' && r.temple === T.name, document.body.classList.contains('touch') ? 12 : 30))]; // 새해 소원: 휴대폰은 절마다 12개까지
   for (const r of list) { seenOffer.add(r.id); hangOffer(r, false); }
 }
 function onOffer(r) {
   if (!r || seenOffer.has(r.id)) return; seenOffer.add(r.id); hangOffer(r, true); if (r.kind === 'tile') setTileCount((TILE ? TILE.count : 0) + 1);
+  if (r.kind === 'newyear') { if (NY) NY.onRow(r); toast(`🪷 ${r.nick || '순례자'}님이 ${r.temple || ''} 법당 앞에 새해 소원을 걸었어요`, 2600); return; }
   const where = r.kind === 'tile' ? '기와 불사 자리에 기와를' : r.kind === 'rack' ? '소원 연등대에 연등을' : `${r.temple} 마당에 연등을`;
   toast(`${r.kind === 'tile' ? '✍️' : '🏮'} ${r.nick || '순례자'}님이 ${where} 올렸어요`, 2600);
 }
@@ -2390,9 +2418,11 @@ async function startTogether() {
   setTimeout(() => toast('🙏 수월하세요 · 오늘 하루도 수월하시길 바라요', 3200), 900); // 수월의 인사
   initStats({ getNick: () => ME.nick, isSitting: () => !!sit, monkSig: c => monkBadge(c) }); initRanks(); // 🏆 순위: 절 · 좌선 · 머문 시간
   initMobileClean(); // 휴대폰: 버튼은 메뉴(☰)·기도(🙏)로 모으고 화면을 넓게
+  try { NY = createNewYear({ me: ME, regionName: REGION.name, toast, goBow: () => { if (!sam) tryBow(); }, net: () => NET, snapshot: nyShot }); NY.track('visit'); } catch (e) { dbg('nyError', e.message); }
   if (document.body.classList.contains('touch') && !store.d.joyTip) setTimeout(() => { store.d.joyTip = 1; store.save(); toast('👈 아래 동그라미를 밀면 걷고, 땅을 톡 누르면 그곳으로 가요', 4200); }, 4800);
   { let tq = QS.get('t'); if (!tq && OFFLINE) { try { tq = sessionStorage.getItem('jeollo.t'); sessionStorage.removeItem('jeollo.t'); } catch (e) { } } const T = tq && temples.find(t => t.name === tq); if (T) { goTemple(T); intro = -1; } } // 다른 지역 창에서 '○○사 가기'로 왔으면 그 절 앞으로
-  if (!QS.get('r') && !REGIONS.some(r => r.id === HASH_R) && !QS.has('dbg')) setTimeout(openRegions, 4200); // 처음 오면 지역 고르기를 보여 줌
+  const nyHall = NY && NY.startAtHall && !QS.get('t'); if (nyHall) placeAtHallFront(); // 새해 소원 순례: 법당 앞에서 바로 시작
+  if (!nyHall && !QS.get('r') && !REGIONS.some(r => r.id === HASH_R) && !QS.has('dbg')) setTimeout(openRegions, 4200); // 처음 오면 지역 고르기를 보여 줌
 })();
 
 // 입장 문: 처음 오신 분은 '염불과 함께 / 조용히' 를 고르고, 한 번 고른 뒤로는 기억함
@@ -2440,6 +2470,7 @@ if (/[?&]dbg/.test(location.search) || location.hash === '#dbg') window.__t = {
   hap(hold) { sam = null; pose = 'hap'; poseT = hold ?? 0; poseHold = hold !== undefined; },
   bow(hold) { sam = null; pose = 'bow'; poseT = hold ?? 0; poseHold = hold !== undefined; },
   samOn() { return !!sam; },
+  mt() { return { mt: moveTarget && { i: moveTarget.i, t: +moveTarget.t.toFixed(2), n: moveTarget.pts && moveTarget.pts.length, p: moveTarget.pts && moveTarget.pts.slice(0, 3).map(q => q.map(v => +v.toFixed(1))) }, autoBow, pose, sit: !!sit, tap: DBG.tap, av: [+avatar.position.x.toFixed(1), +avatar.position.z.toFixed(1)] }; },
   sam(t, total) { startSambae(total || 3); if (t !== undefined) { sam.t = t; sam.hold = true; } },
   release() { poseHold = false; if (sam) sam.hold = false; },
   walk(on, run) { keys.KeyW = !!on; keys.ShiftLeft = !!run; },
