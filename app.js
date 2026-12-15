@@ -16,7 +16,7 @@ import { loadMonk, myMonk, redeem, forgetMonk, pingMonk, monkRoster, monkBadge, 
 import { createStore, createSound, createChant, initTodo, initRituals, initSoundPanel } from './features.js?v=11';
 import { initStats, addBow, initRanks, flushStats, statsDebug } from './ranks.js?v=1';
 import { initMobileClean } from './mobile.js?v=2';
-import { createNewYear } from './newyear.js?v=2';
+import { createNewYear } from './newyear.js?v=3';
 
 /* ───────── 설정 ───────── */
 // hall: 법당(주불전) 실제 좌표. 브이월드 건물 중 이 좌표에 가장 가까운 건물을 법당으로 씀

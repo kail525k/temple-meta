@@ -106,8 +106,13 @@ export function createNewYear(A) {
 
   // ── 소원 카드 (1080×1350: 피드·카톡·스토리 모두 무난한 4:5) ──
   function wrap(c, text, maxW, maxLines) {
-    const out = []; let line = '';
-    for (const ch of [...String(text)]) { const t = line + ch; if (c.measureText(t).width > maxW && line) { out.push(line); line = ch.trimStart(); } else line = t; }
+    const out = []; let line = ''; // 띄어쓰기 단위로 줄을 나눔 (한 낱말이 한 줄보다 길 때만 글자 단위로)
+    for (const word of String(text).split(/\s+/).filter(Boolean)) {
+      const t = line ? line + ' ' + word : word;
+      if (c.measureText(t).width <= maxW) { line = t; continue; }
+      if (line) out.push(line); line = '';
+      for (const ch of [...word]) { const u = line + ch; if (c.measureText(u).width > maxW && line) { out.push(line); line = ch; } else line = u; }
+    }
     if (line) out.push(line); if (out.length > maxLines) { out.length = maxLines; out[maxLines - 1] = out[maxLines - 1].slice(0, -1) + '…'; } return out;
   }
   async function makeCard(w) {
@@ -184,6 +189,7 @@ export function createNewYear(A) {
     } else { T.textContent = '🎉 새해 복 많이 받으세요'; T.className = 'mid'; Sx.textContent = '올해도 수월하세요 🪷 · 1/4까지 새해 소원 순례'; }
   }, 200);
 
+  if (preview) window.__nyNow = now; // 미리보기 시험용 (영상 촬영·자정 연출 확인)
   render(); refresh();
   return {
     // 범종을 쳤을 때: 하루 한 번은 누적 타종으로, 나머지는 연습
