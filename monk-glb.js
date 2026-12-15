@@ -271,10 +271,16 @@ export async function loadMonkGLB(url, { height = 1.11, onProgress, closedUrl = 
     if (PROST.ok && st.fold > 0) applyFold(st.fold);
     if (PROST.ok) root.position.z = -PROST.back * Math.max(st.fold || 0, (st.heel || 0) * .35);
     if (PROST.ok && st.hands > 0) {
-      root.updateWorldMatrix(true, true); const lift = (st.palm || 0) * height * .11;
+      // 접족례: 먼저 손바닥을 엄지 쪽(안쪽)부터 하늘로 뒤집고, 다 뒤집은 뒤에 귀 높이쯤까지 살짝 들어 올림
+      const pm = st.palm || 0, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+      const turn = sm(0, .6, pm), up = sm(.45, 1, pm);
+      root.updateWorldMatrix(true, true); const lift = up * height * .12;
       for (const [sd, k] of [['Left', 'L'], ['Right', 'R']]) {
-        const t = PROST.hand[k].clone(); t.y += lift; t.z -= (st.palm || 0) * height * .03; root.localToWorld(t); reach(sd, t, st.hands);
-        const hd = B[sd + 'Hand']; if (hd) hd.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(Y, (sd === 'Left' ? 1 : -1) * Math.PI * .85 * (st.palm || 0)));
+        const t = PROST.hand[k].clone(); t.y += lift; t.z -= up * height * .03; root.localToWorld(t); reach(sd, t, st.hands);
+        // 뒤집는 회전은 아래팔(비틀기)과 손목에 나눠서 손목만 꺾여 보이지 않게
+        const ang = (sd === 'Left' ? -1 : 1) * Math.PI * 1.3 * turn, fa = B[sd + 'ForeArm'], hd = B[sd + 'Hand'];
+        if (fa && hd) { fa.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(Y, ang * .4)); hd.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(Y, ang * .6)); }
+        else if (hd) hd.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(Y, ang));
       }
     }
     // 허리 숙이기

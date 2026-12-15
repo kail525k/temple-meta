@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createBabyMonk } from './avatar.js?v=4';
-import { loadMonkGLB, shareClip, loadClip } from './monk-glb.js?v=7';
+import { loadMonkGLB, shareClip, loadClip } from './monk-glb.js?v=8';
 import { buildHall } from './hall.js?v=16';
 import { buildPagoda, buildExtras, buildBackdrop, buildSea, buildHyuhyu, yonggungFrame, buildYonggung, treeKit } from './regional.js?v=38';
 import { buildItems, buildLantern, buildGate } from './items.js?v=25';
@@ -1078,7 +1078,7 @@ function addDays108() { try { const k = 'suwol.108', d = JSON.parse(localStorage
 const BOW_PER = 6.4, BOW_TOUCH = 3.1;
 function prostAt(t) {
   const up = ss(.6, 1.5, t) * (1 - ss(5.3, 6.2, t)), heel = ss(1.4, 2.1, t) * (1 - ss(4.9, 5.5, t)), hands = ss(1.9, 2.6, t) * (1 - ss(4.5, 5.1, t));
-  const fold = ss(2.3, BOW_TOUCH, t) * (1 - ss(4.1, 4.8, t)), palm = ss(3.25, 3.6, t) * (1 - ss(3.75, 4.1, t));
+  const fold = ss(2.3, BOW_TOUCH, t) * (1 - ss(4.1, 4.8, t)), palm = ss(3.15, 3.75, t) * (1 - ss(3.85, 4.25, t)); // 손바닥 뒤집어 들기 (천천히)
   return { kneel: up, heel, hands, fold, palm, hap: Math.max(0, 1 - hands) * (t < .6 ? ss(0, .4, t) : 1) };
 }
 function startSambae(total = 3) {
@@ -2479,6 +2479,7 @@ if (/[?&]dbg/.test(location.search) || location.hash === '#dbg') window.__t = {
   hap(hold) { sam = null; pose = 'hap'; poseT = hold ?? 0; poseHold = hold !== undefined; },
   bow(hold) { sam = null; pose = 'bow'; poseT = hold ?? 0; poseHold = hold !== undefined; },
   samOn() { return !!sam; },
+  av: () => avatar,
   mt() { return { mt: moveTarget && { i: moveTarget.i, t: +moveTarget.t.toFixed(2), n: moveTarget.pts && moveTarget.pts.length, p: moveTarget.pts && moveTarget.pts.slice(0, 3).map(q => q.map(v => +v.toFixed(1))) }, autoBow, pose, sit: !!sit, tap: DBG.tap, av: [+avatar.position.x.toFixed(1), +avatar.position.z.toFixed(1)] }; },
   sam(t, total) { startSambae(total || 3); if (t !== undefined) { sam.t = t; sam.hold = true; } },
   release() { poseHold = false; if (sam) sam.hold = false; },
